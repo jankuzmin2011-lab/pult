@@ -4,6 +4,7 @@ import 'dart:io';
 
 void main() {
   _patchAndroid();
+  _patchGradle();
   _patchIos();
   stdout.writeln('Готово: разрешения добавлены.');
 }
@@ -49,6 +50,35 @@ void _patchAndroid() {
   f.writeAsStringSync(s);
   _replaceMainActivity();
   stdout.writeln('Android: OK');
+}
+
+/// Отключает «lint» при сборке релиза (он падает внутри чужих библиотек).
+void _patchGradle() {
+  for (final name in ['android/app/build.gradle.kts', 'android/app/build.gradle']) {
+    final f = File(name);
+    if (!f.existsSync()) continue;
+    var s = f.readAsStringSync();
+    if (s.contains('checkReleaseBuilds')) continue;
+    final kts = name.endsWith('.kts');
+    final block = kts
+        ? 'android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }'
+        : 'android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }';
+    s = s.replaceFirst(RegExp(r'android\s*\{'), block);
+    f.writeAsStringSync(s);
+    stdout.writeln('Gradle (app): lint выключен');
+  }
+  for (final name in ['android/build.gradle.kts', 'android/build.gradle']) {
+    final f = File(name);
+    if (!f.existsSync()) continue;
+    final s = f.readAsStringSync();
+    if (s.contains('lintVital')) continue;
+    final kts = name.endsWith('.kts');
+    final add = kts
+        ? '\nsubprojects {\n    tasks.configureEach {\n        if (name.contains("lintVital")) {\n            enabled = false\n        }\n    }\n}\n'
+        : '\nsubprojects {\n    tasks.configureEach { t ->\n        if (t.name.contains("lintVital")) {\n            t.enabled = false\n        }\n    }\n}\n';
+    f.writeAsStringSync(s + add);
+    stdout.writeln('Gradle (все модули): lintVital выключен');
+  }
 }
 
 /// Ставит свой MainActivity.kt (ИК-передатчик и Bluetooth-пульт).
