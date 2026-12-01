@@ -195,6 +195,28 @@ class SamsungDriver extends RemoteDriver {
     }));
   }
 
+  Future<void> _emitApp(String appId, String type, [String meta = '']) async {
+    if (!await ensureConnected()) return;
+    _ws?.add(jsonEncode({
+      'method': 'ms.channel.emit',
+      'params': {
+        'event': 'ed.apps.launch',
+        'to': 'host',
+        'data': {'action_type': type, 'appId': appId, 'metaTag': meta},
+      },
+    }));
+  }
+
+  @override
+  List<ExtraAction> get extras => [
+        ExtraAction('▶️', 'Открыть YouTube', (_) => _emitApp('111299001912', 'DEEP_LINK')),
+        ExtraAction('🎬', 'Открыть Netflix', (_) => _emitApp('3201907018807', 'DEEP_LINK')),
+        ExtraAction('🌐', 'Открыть сайт на телевизоре', (t) {
+          final url = t.startsWith('http') ? t : 'https://$t';
+          return _emitApp('org.tizen.browser', 'NATIVE_LAUNCH', url);
+        }, askText: 'Адрес сайта, например: google.com'),
+      ];
+
   Future<void> _close() async {
     final ws = _ws;
     _ws = null;

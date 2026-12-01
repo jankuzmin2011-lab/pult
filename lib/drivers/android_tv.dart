@@ -203,6 +203,25 @@ class AndroidTvDriver extends RemoteDriver {
     _sendRemote(ProtoWriter()..message(10, inject));
   }
 
+  Future<void> _openLink(String link) async {
+    if (!await ensureConnected()) return;
+    final req = ProtoWriter()..string(1, link);
+    _sendRemote(ProtoWriter()..message(90, req));
+    setState(ConnState.connected, 'Открываю на телевизоре…');
+  }
+
+  @override
+  List<ExtraAction> get extras => [
+        ExtraAction('🔎', 'Найти видео на YouTube', (t) {
+          return _openLink('https://www.youtube.com/results?search_query=${Uri.encodeQueryComponent(t)}');
+        }, askText: 'Что найти? Например: смешные коты'),
+        ExtraAction('🔗', 'Открыть ссылку на телевизоре', (t) {
+          return _openLink(t.startsWith('http') ? t : 'https://$t');
+        }, askText: 'Ссылка, например на видео YouTube'),
+        ExtraAction('▶️', 'Открыть YouTube', (_) => _openLink('https://www.youtube.com')),
+        ExtraAction('🎬', 'Открыть Netflix', (_) => _openLink('https://www.netflix.com/title')),
+      ];
+
   // ---------- Сопряжение (порт 6467) ----------
 
   Future<void> _startPairing() async {

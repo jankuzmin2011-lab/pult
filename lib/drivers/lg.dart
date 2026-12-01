@@ -280,6 +280,52 @@ class LgDriver extends RemoteDriver {
     }
   }
 
+  Future<void> _safe(Future<void> Function() f, String ok) async {
+    if (!await ensureConnected()) return;
+    try {
+      await f();
+      setState(ConnState.connected, ok);
+    } catch (e) {
+      setState(ConnState.connected, '⚠️ Телевизор не выполнил команду.');
+    }
+  }
+
+  @override
+  List<ExtraAction> get extras => [
+        ExtraAction('💬', 'Сообщение на экран телевизора', (t) {
+          return _safe(() => _request('ssap://system.notifications/createToast', {'message': t}),
+              'Сообщение отправлено 💬');
+        }, askText: 'Текст сообщения, например: Ужин готов! 🍕'),
+        ExtraAction('🌑', 'Выключить экран (звук играет)', (_) {
+          return _safe(() async {
+            try {
+              await _request('ssap://com.webos.service.tvpower/power/turnOffScreen', {'standbyMode': 'active'});
+            } catch (_) {
+              await _request('ssap://com.webos.service.tv.power/turnOffScreen');
+            }
+          }, 'Экран выключен 🌑');
+        }),
+        ExtraAction('🌕', 'Включить экран обратно', (_) {
+          return _safe(() async {
+            try {
+              await _request('ssap://com.webos.service.tvpower/power/turnOnScreen', {'standbyMode': 'active'});
+            } catch (_) {
+              await _request('ssap://com.webos.service.tv.power/turnOnScreen');
+            }
+          }, 'Экран включён 🌕');
+        }),
+        ExtraAction('🌐', 'Открыть сайт на телевизоре', (t) {
+          final url = t.startsWith('http') ? t : 'https://$t';
+          return _safe(() => _request('ssap://system.launcher/open', {'target': url}), 'Открываю сайт 🌐');
+        }, askText: 'Адрес сайта, например: google.com'),
+        ExtraAction('🔉', 'Громкость 5', (_) {
+          return _safe(() => _request('ssap://audio/setVolume', {'volume': 5}), 'Громкость 5');
+        }),
+        ExtraAction('📢', 'Громкость 30', (_) {
+          return _safe(() => _request('ssap://audio/setVolume', {'volume': 30}), 'Громкость 30');
+        }),
+      ];
+
   void _close() {
     final ws = _ws;
     final input = _input;

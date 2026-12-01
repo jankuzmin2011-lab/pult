@@ -91,6 +91,11 @@ class ProtoMsg {
     return v is int ? v : fallback;
   }
 
+  String str(int field) {
+    final v = fields[field]?.first;
+    return v is Uint8List ? utf8.decode(v, allowMalformed: true) : '';
+  }
+
   ProtoMsg? msg(int field) {
     final v = fields[field]?.first;
     return v is Uint8List ? ProtoMsg(v) : null;

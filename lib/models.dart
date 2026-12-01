@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'util/cert.dart';
 
-enum DeviceType { androidTv, samsung, lg, projector }
+enum DeviceType { androidTv, samsung, lg, projector, epson, nec, ir, bt }
 
 extension DeviceTypeText on DeviceType {
   String get title {
@@ -17,11 +17,30 @@ extension DeviceTypeText on DeviceType {
       case DeviceType.lg:
         return 'LG (webOS)';
       case DeviceType.projector:
-        return 'Проектор (PJLink)';
+        return 'Проектор (PJLink: HP, BenQ, Optoma…)';
+      case DeviceType.epson:
+        return 'Проектор Epson';
+      case DeviceType.nec:
+        return 'Проектор NEC';
+      case DeviceType.ir:
+        return 'ИК-пульт (инфракрасный)';
+      case DeviceType.bt:
+        return 'Bluetooth-пульт';
     }
   }
 
-  bool get isProjector => this == DeviceType.projector;
+  /// Типы, которые добавляются через поиск в Wi-Fi.
+  static const List<DeviceType> wifiTypes = [
+    DeviceType.androidTv,
+    DeviceType.samsung,
+    DeviceType.lg,
+    DeviceType.epson,
+    DeviceType.nec,
+    DeviceType.projector,
+  ];
+
+  bool get isWifiProjector =>
+      this == DeviceType.projector || this == DeviceType.epson || this == DeviceType.nec;
 }
 
 class Device {
@@ -40,6 +59,32 @@ class Device {
   }) : extra = extra ?? <String, String>{};
 
   bool get paired => extra['paired'] == '1';
+
+  /// Это проектор? (для ИК — по выбранному типу пульта)
+  bool get isProjector => type.isWifiProjector || (type == DeviceType.ir && extra['irKind'] == 'projector');
+
+  String get emoji {
+    if (isProjector) return '📽️';
+    switch (type) {
+      case DeviceType.ir:
+        return '🔴';
+      case DeviceType.bt:
+        return '🔵';
+      default:
+        return '📺';
+    }
+  }
+
+  String get via {
+    switch (type) {
+      case DeviceType.ir:
+        return 'ИК';
+      case DeviceType.bt:
+        return 'Bluetooth';
+      default:
+        return 'Wi-Fi';
+    }
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,

@@ -1,0 +1,146 @@
+// Экран пульта: вкладки «Пульт» и «Приколы».
+import 'package:flutter/material.dart';
+
+import '../drivers/driver.dart';
+import '../fun/fun.dart';
+import '../models.dart';
+import 'drivers_factory.dart';
+import 'fun_panel.dart';
+import 'kit.dart';
+import 'pads.dart';
+
+class RemoteScreen extends StatefulWidget {
+  const RemoteScreen({super.key, required this.device});
+  final Device device;
+
+  @override
+  State<RemoteScreen> createState() => _RemoteScreenState();
+}
+
+class _RemoteScreenState extends State<RemoteScreen> {
+  late final RemoteDriver _driver = createDriver(widget.device);
+  late final FunRunner _runner = FunRunner(_driver);
+  final _codeCtrl = TextEditingController();
+  bool _sendingCode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _driver.connect();
+  }
+
+  @override
+  void dispose() {
+    _runner.dispose();
+    _driver.dispose();
+    _codeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _press(RKey k) async {
+    try {
+      await _driver.send(k);
+    } catch (e) {
+      if (mounted) snack(context, netError(e));
+    }
+  }
+
+  void _reconnect() {
+    _driver.setState(ConnState.idle);
+    _driver.connect();
+  }
+
+  Future<void> _submitCode() async {
+    setState(() => _sendingCode = true);
+    try {
+      await _driver.submitCode(_codeCtrl.text);
+      _codeCtrl.clear();
+    } catch (e) {
+      if (mounted) snack(context, netError(e));
+    }
+    if (mounted) setState(() => _sendingCode = false);
+  }
+
+  Widget _codeCard() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Box(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Код с экрана телевизора', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _codeCtrl,
+              autofocus: true,
+              maxLength: 6,
+              textCapitalization: TextCapitalization.characters,
+              style: const TextStyle(fontSize: 30, letterSpacing: 10, fontWeight: FontWeight.w800),
+              textAlign: TextAlign.center,
+              decoration: const InputDecoration(counterText: ''),
+              onSubmitted: (_) => _submitCode(),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _sendingCode ? null : _submitCode,
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              child: const Text('Подключить', style: TextStyle(fontSize: 16)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.device;
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('${d.emoji} ${d.name}', overflow: TextOverflow.ellipsis),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Chip(
+                label: Text(d.via, style: const TextStyle(fontSize: 12)),
+                backgroundColor: Pal.card2,
+                side: BorderSide.none,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+            IconButton(tooltip: 'Переподключиться', onPressed: _reconnect, icon: const Icon(Icons.refresh)),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: '🎮 Пульт'),
+              Tab(text: '😂 Приколы'),
+            ],
+          ),
+        ),
+        body: ValueListenableBuilder<ConnStatus>(
+          valueListenable: _driver.status,
+          builder: (context, s, _) => TabBarView(
+            children: [
+              ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                children: [
+                  StatusBanner(status: s, onRetry: _reconnect),
+                  if (s.state == ConnState.needCode) _codeCard(),
+                  const SizedBox(height: 14),
+                  if (d.isProjector)
+                    ProjectorPad(driver: _driver, press: _press)
+                  else
+                    TvPad(driver: _driver, press: _press),
+                  AllButtons(driver: _driver),
+                ],
+              ),
+              FunPanel(driver: _driver, runner: _runner),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

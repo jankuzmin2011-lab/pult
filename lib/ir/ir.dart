@@ -1,0 +1,131 @@
+// ИК-передатчик телефона (как у обычного пульта) и база кодов пультов.
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+import 'ir_codec.dart';
+
+class IrBlaster {
+  IrBlaster._();
+  static const MethodChannel _ch = MethodChannel('pult/ir');
+  static bool? _has;
+
+  static Future<bool> available() async {
+    final cached = _has;
+    if (cached != null) return cached;
+    try {
+      final r = await _ch.invokeMethod<bool>('hasIr');
+      _has = r ?? false;
+    } catch (_) {
+      _has = false;
+    }
+    return _has!;
+  }
+
+  static Future<bool> send(Map<String, dynamic> signal) async {
+    final p = encodeIr(signal);
+    if (p == null) return false;
+    try {
+      await _ch.invokeMethod<bool>('transmit', {'freq': p.frequency, 'pattern': p.pattern});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+class IrButton {
+  final String name;
+  final String? key; // power, volUp, … (см. RKey)
+  final Map<String, dynamic> signal;
+  IrButton(this.name, this.key, this.signal);
+}
+
+class IrRemote {
+  final String kind; // tv | projector
+  final String brand;
+  final String model;
+  final int index;
+  final List<IrButton> buttons;
+  IrRemote(this.kind, this.brand, this.model, this.index, this.buttons);
+
+  String get id => '$kind|$brand|$index';
+
+  IrButton? byKey(String key) {
+    for (final b in buttons) {
+      if (b.key == key) return b;
+    }
+    return null;
+  }
+}
+
+class UniversalCode {
+  final String brand;
+  final String model;
+  final Map<String, dynamic> signal;
+  UniversalCode(this.brand, this.model, this.signal);
+}
+
+class IrDatabase {
+  IrDatabase._();
+  static Map<String, dynamic>? _data;
+
+  static Future<Map<String, dynamic>> _load() async {
+    final cached = _data;
+    if (cached != null) return cached;
+    final text = await rootBundle.loadString('assets/irdb.json');
+    final d = jsonDecode(text) as Map<String, dynamic>;
+    _data = d;
+    return d;
+  }
+
+  /// Марки: kind = 'tv' или 'projector'.
+  static Future<List<String>> brands(String kind) async {
+    final d = await _load();
+    final m = d[kind] as Map<String, dynamic>;
+    final list = m.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return list;
+  }
+
+  static Future<List<IrRemote>> remotes(String kind, String brand) async {
+    final d = await _load();
+    final m = d[kind] as Map<String, dynamic>;
+    final list = (m[brand] as List?) ?? const [];
+    final out = <IrRemote>[];
+    for (var i = 0; i < list.length; i++) {
+      final r = list[i] as Map<String, dynamic>;
+      final buttons = <IrButton>[];
+      for (final b in (r['b'] as List)) {
+        final mb = Map<String, dynamic>.from(b as Map);
+        final name = mb.remove('n') as String;
+        final key = mb.remove('k') as String?;
+        buttons.add(IrButton(name, key, mb));
+      }
+      out.add(IrRemote(kind, brand, (r['m'] as String?) ?? 'Пульт ${i + 1}', i, buttons));
+    }
+    return out;
+  }
+
+  static Future<IrRemote?> byId(String id) async {
+    final parts = id.split('|');
+    if (parts.length != 3) return null;
+    final list = await remotes(parts[0], parts[1]);
+    final i = int.tryParse(parts[2]) ?? 0;
+    return i < list.length ? list[i] : null;
+  }
+
+  /// Коды «Вкл/Выкл» всех марок — для автоподбора.
+  static Future<List<UniversalCode>> universalPower(String kind) async {
+    final d = await _load();
+    final list = (d[kind == 'tv' ? 'uTv' : 'uProjector'] as List?) ?? const [];
+    return [
+      for (final e in list)
+        () {
+          final m = Map<String, dynamic>.from(e as Map);
+          final b = m.remove('b') as String;
+          final model = m.remove('m') as String;
+          return UniversalCode(b, model, m);
+        }(),
+    ];
+  }
+}

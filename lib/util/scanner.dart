@@ -41,7 +41,7 @@ Future<List<String>> localPrefixes() async {
   return out.toList();
 }
 
-Future<bool> _isOpen(String ip, int port) async {
+Future<bool> isPortOpen(String ip, int port) async {
   try {
     final s = await Socket.connect(ip, port, timeout: const Duration(milliseconds: 800));
     s.destroy();
@@ -52,8 +52,8 @@ Future<bool> _isOpen(String ip, int port) async {
 }
 
 Future<FoundDevice?> probe(String ip) async {
-  final ports = [6466, 8002, 8001, 3001, 3000, 4352];
-  final open = await Future.wait(ports.map((p) => _isOpen(ip, p)));
+  final ports = [6466, 8002, 8001, 3001, 3000, 3629, 7142, 4352];
+  final open = await Future.wait(ports.map((p) => isPortOpen(ip, p)));
   final last = ip.split('.').last;
   if (open[0]) return FoundDevice(ip, DeviceType.androidTv, 'Android TV / Xiaomi (.$last)');
   if (open[1] || open[2]) {
@@ -61,7 +61,9 @@ Future<FoundDevice?> probe(String ip) async {
     return FoundDevice(ip, DeviceType.samsung, n ?? 'Samsung TV (.$last)');
   }
   if (open[3] || open[4]) return FoundDevice(ip, DeviceType.lg, 'LG TV (.$last)');
-  if (open[5]) return FoundDevice(ip, DeviceType.projector, 'Проектор (.$last)');
+  if (open[5]) return FoundDevice(ip, DeviceType.epson, 'Проектор Epson (.$last)');
+  if (open[6]) return FoundDevice(ip, DeviceType.nec, 'Проектор NEC (.$last)');
+  if (open[7]) return FoundDevice(ip, DeviceType.projector, 'Проектор (.$last)');
   return null;
 }
 

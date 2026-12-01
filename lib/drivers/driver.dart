@@ -18,6 +18,8 @@ enum RKey {
   menu,
   settings,
   input,
+  info,
+  guide,
   volUp,
   volDown,
   mute,
@@ -25,6 +27,7 @@ enum RKey {
   chDown,
   play,
   pause,
+  playPause,
   stop,
   rewind,
   forward,
@@ -32,15 +35,67 @@ enum RKey {
   next,
   youtube,
   netflix,
+  red,
+  green,
+  yellow,
+  blue,
+  num0,
+  num1,
+  num2,
+  num3,
+  num4,
+  num5,
+  num6,
+  num7,
+  num8,
+  num9,
+  sleep,
   // проектор
   powerOn,
   powerOff,
+  freeze,
+  blank,
   picMuteOn,
   picMuteOff,
+  soundMuteOn,
+  soundMuteOff,
+  allMuteOn,
+  allMuteOff,
+  freezeOn,
+  freezeOff,
+  zoomIn,
+  zoomOut,
+  focusIn,
+  focusOut,
+  keystoneUp,
+  keystoneDown,
+  aspect,
+  autoAdjust,
+  colorMode,
+  flipOn,
+  flipOff,
+  blueScreen,
   hdmi1,
   hdmi2,
   pc,
+  video,
+  usb,
+  lan,
 }
+
+/// Числа 0–9 для цифровых кнопок.
+const List<RKey> numberKeys = [
+  RKey.num0,
+  RKey.num1,
+  RKey.num2,
+  RKey.num3,
+  RKey.num4,
+  RKey.num5,
+  RKey.num6,
+  RKey.num7,
+  RKey.num8,
+  RKey.num9,
+];
 
 enum ConnState { idle, connecting, waitingApproval, needCode, connected, error }
 
@@ -48,6 +103,17 @@ class ConnStatus {
   final ConnState state;
   final String message;
   const ConnStatus(this.state, [this.message = '']);
+}
+
+/// Особая функция устройства (сообщение на экран, открыть видео и т.п.).
+class ExtraAction {
+  final String emoji;
+  final String title;
+
+  /// Если не null — сначала спросить текст у пользователя (это подсказка).
+  final String? askText;
+  final Future<void> Function(String text) run;
+  const ExtraAction(this.emoji, this.title, this.run, {this.askText});
 }
 
 class RemoteError implements Exception {
@@ -83,6 +149,17 @@ abstract class RemoteDriver {
   Future<void> connect();
 
   Future<void> send(RKey key);
+
+  /// Особые функции (для вкладки «Приколы» и «Ещё»).
+  List<ExtraAction> get extras => const [];
+
+  /// Все кнопки оригинального пульта (для ИК).
+  List<String> get namedButtons => const [];
+
+  Future<void> pressNamed(String name) async {}
+
+  /// Как подключено: Wi-Fi, ИК или Bluetooth.
+  String get via => 'Wi-Fi';
 
   /// Ввод кода с экрана телевизора (нужно только для Android TV).
   Future<void> submitCode(String code) async {}
