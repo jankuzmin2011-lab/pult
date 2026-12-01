@@ -39,6 +39,68 @@ const List<Prank> pranks = [
   Prank('🤖', 'Я слежу за тобой', Color(0xFF212121), fg: Color(0xFF76FF03)),
   Prank('🎁', 'Сюрприз!', Color(0xFFD81B60)),
   Prank('🦖', 'РРРР!', Color(0xFF2E7D32)),
+  Prank('🍕', 'Пицца приехала!', Color(0xFFD84315)),
+  Prank('🐸', 'Ква!', Color(0xFF2E7D32)),
+  Prank('🐔', 'Ко-ко-ко!', Color(0xFFF9A825), fg: Colors.black),
+  Prank('🐄', 'Муууу', Color(0xFF6D4C41)),
+  Prank('🦆', 'Кря', Color(0xFF00838F)),
+  Prank('🐷', 'Хрю-хрю', Color(0xFFEC407A)),
+  Prank('🐶', 'Гав!', Color(0xFF8D6E63)),
+  Prank('👽', 'Мы прилетели', Color(0xFF1B5E20), fg: Color(0xFFB2FF59)),
+  Prank('🚀', 'Взлёт через 3…2…1', Color(0xFF0D47A1)),
+  Prank('🧟', 'Зомби уже близко', Color(0xFF33691E)),
+  Prank('🦈', 'Осторожно, акула!', Color(0xFF01579B)),
+  Prank('🍩', 'Кто съел пончик?', Color(0xFFAD1457)),
+  Prank('🧦', 'Убери носки!', Color(0xFF4E342E)),
+  Prank('🪥', 'Зубы почистил?', Color(0xFF0277BD)),
+  Prank('🛁', 'Марш мыться!', Color(0xFF006064)),
+  Prank('🛏️', 'Отбой через 5 минут', Color(0xFF1A237E)),
+  Prank('📝', 'Контрольная через 5 минут', Color(0xFFB71C1C)),
+  Prank('🧠', 'Включи мозг', Color(0xFF6A1B9A)),
+  Prank('🤓', 'Самый умный здесь — я', Color(0xFF283593)),
+  Prank('🙃', 'Не смотри сюда', Color(0xFF424242)),
+  Prank('👀', 'Я всё вижу', Color(0xFF000000)),
+  Prank('🫵', 'Это ты сделал!', Color(0xFFC62828)),
+  Prank('😂', 'Ха-ха-ха!', Color(0xFFF57F17), fg: Colors.black),
+  Prank('🤡', 'Попался!', Color(0xFFE53935)),
+  Prank('🥳', 'Вечеринка!', Color(0xFF8E24AA)),
+  Prank('🍿', 'Кино начинается', Color(0xFF263238)),
+  Prank('⚽', 'ГОООЛ!', Color(0xFF2E7D32)),
+  Prank('🏀', 'Трёхочковый!', Color(0xFFE65100)),
+  Prank('🏁', 'Финиш!', Color(0xFF212121)),
+  Prank('💤', 'Тсс… телевизор спит', Color(0xFF1A237E)),
+  Prank('📢', 'Внимание! Важное объявление', Color(0xFFD32F2F)),
+  Prank('🎤', 'Караоке начинается!', Color(0xFF4A148C)),
+  Prank('🧊', 'Холодно тут', Color(0xFF4FC3F7), fg: Colors.black),
+  Prank('🌋', 'Жарко!', Color(0xFFBF360C)),
+  Prank('🌧️', 'Дождь пошёл', Color(0xFF37474F)),
+  Prank('☀️', 'Доброе утро!', Color(0xFFFFB300), fg: Colors.black),
+  Prank('🌙', 'Спокойной ночи', Color(0xFF0D1B2A)),
+  Prank('🎅', 'Дед Мороз уже едет', Color(0xFFC62828)),
+  Prank('🎃', 'Бууу!', Color(0xFFE65100)),
+  Prank('🦄', 'Единороги существуют', Color(0xFFBA68C8)),
+  Prank('🐉', 'Здесь живёт дракон', Color(0xFF1B5E20)),
+  Prank('🧙', 'Абракадабра!', Color(0xFF4527A0)),
+  Prank('🔮', 'Я знаю твоё будущее', Color(0xFF311B92)),
+  Prank('🎯', 'В яблочко!', Color(0xFFC62828)),
+  Prank('🏆', 'Победитель — ты!', Color(0xFFF9A825), fg: Colors.black),
+  Prank('🥇', 'Первое место', Color(0xFFFFD600), fg: Colors.black),
+  Prank('📸', 'Улыбнись, тебя снимают!', Color(0xFF37474F)),
+  Prank('🤐', 'Секрет', Color(0xFF212121)),
+  Prank('🗝️', 'Найди ключ', Color(0xFF5D4037)),
+  Prank('🧩', 'Загадка: что у меня в кармане?', Color(0xFF00695C)),
+  Prank('🪄', 'Сейчас будет фокус', Color(0xFF6A1B9A)),
+  Prank('🐌', 'Интернет очень медленный', Color(0xFF558B2F)),
+  Prank('📶', 'Wi-Fi пропал', Color(0xFF424242)),
+  Prank('🔌', 'Кто выдернул шнур?', Color(0xFF263238)),
+  Prank('🧯', 'Без паники!', Color(0xFFD50000)),
+  Prank('🙏', 'Пожалуйста, не трогай пульт', Color(0xFF3949AB)),
+  Prank('😎', 'Крутой проектор', Color(0xFF000000)),
+  Prank('📽️', 'Проектор устал. Перерыв 5 минут', Color(0xFF37474F)),
+  Prank('🎬', 'Мотор! Снимаем!', Color(0xFF212121)),
+  Prank('🎉', 'Урааа! Уроки отменили!', Color(0xFF7B1FA2)),
+  Prank('🍰', 'Торт на столе', Color(0xFFF06292)),
+  Prank('🥤', 'Кто выпил мой сок?', Color(0xFFEF6C00)),
 ];
 
 TextPainter _painter(String text, double size, Color color, {FontWeight weight = FontWeight.bold}) {
@@ -269,4 +331,136 @@ final List<PicFx> specialPics = [
   PicFx('🪫', 'Батарейка села', const Color(0xFF212121), renderLowBattery),
   PicFx('🟩', 'Битый пиксель', const Color(0xFF000000), renderDeadPixel),
   PicFx('🕷️', 'Паук', const Color(0xFF111111), renderSpider),
+];
+
+// ---------- Ещё обманки (больше для проекторов) ----------
+
+Future<Uint8List> _warning(String icon, String title, String text, Color bg) => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = bg);
+      _center(c, _painter(icon, 200, Colors.white), 140);
+      _center(c, _painter(title, 76, Colors.white), 470);
+      _center(c, _painter(text, 44, const Color(0xDDFFFFFF), weight: FontWeight.normal), 620);
+    });
+
+Future<Uint8List> renderColorBars() => _draw((c) {
+      const colors = [
+        Color(0xFFC0C0C0), Color(0xFFC0C000), Color(0xFF00C0C0), Color(0xFF00C000),
+        Color(0xFFC000C0), Color(0xFFC00000), Color(0xFF0000C0),
+      ];
+      const bw = _w / 7;
+      for (var i = 0; i < 7; i++) {
+        c.drawRect(Rect.fromLTWH(i * bw, 0, bw + 1, _h * 0.75), Paint()..color = colors[i]);
+      }
+      c.drawRect(const Rect.fromLTWH(0, _h * 0.75, _w, _h * 0.25), Paint()..color = const Color(0xFF101010));
+      final box = RRect.fromRectAndRadius(const Rect.fromLTWH(_w / 2 - 380, _h * 0.32, 760, 150), const Radius.circular(10));
+      c.drawRRect(box, Paint()..color = Colors.black);
+      _center(c, _painter('ПРОФИЛАКТИКА', 96, Colors.white), _h * 0.32 + 18);
+    });
+
+Future<Uint8List> renderTestGrid() => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = Colors.black);
+      final line = Paint()
+        ..color = Colors.white
+        ..strokeWidth = 2;
+      for (var x = 0.0; x <= _w; x += 120) {
+        c.drawLine(Offset(x, 0), Offset(x, _h), line);
+      }
+      for (var y = 0.0; y <= _h; y += 120) {
+        c.drawLine(Offset(0, y), Offset(_w, y), line);
+      }
+      c.drawCircle(const Offset(_w / 2, _h / 2), 420, line..style = PaintingStyle.stroke);
+      _center(c, _painter('Настройка изображения…', 54, Colors.yellow), _h / 2 - 30);
+    });
+
+Future<Uint8List> renderSearching() => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = const Color(0xFF0D47A1));
+      _center(c, _painter('Поиск источника…', 70, Colors.white), _h / 2 - 60);
+      _center(c, _painter('Проверьте подключение кабеля', 40, const Color(0xCCFFFFFF), weight: FontWeight.normal),
+          _h / 2 + 40);
+    });
+
+Future<Uint8List> renderLocked() => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = const Color(0xFF111111));
+      _center(c, _painter('🔒', 200, Colors.white), 160);
+      _center(c, _painter('Проектор заблокирован', 76, Colors.white), 480);
+      final box = RRect.fromRectAndRadius(const Rect.fromLTWH(_w / 2 - 300, 620, 600, 110), const Radius.circular(14));
+      c.drawRRect(box, Paint()..color = const Color(0xFF333333));
+      _center(c, _painter('Введите пароль: _ _ _ _', 52, Colors.white, weight: FontWeight.normal), 645);
+    });
+
+Future<Uint8List> renderFinger() => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = const Color(0xFF1C1C1C));
+      final rect = const Rect.fromLTWH(_w * 0.55, _h * 0.35, _w * 0.7, _h * 1.1);
+      c.drawOval(
+          rect,
+          Paint()
+            ..shader = const RadialGradient(colors: [Color(0xFFE0A88A), Color(0xFFB57258), Color(0x001C1C1C)])
+                .createShader(rect));
+    });
+
+Future<Uint8List> renderDust() => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = const Color(0xFFF5F5F5));
+      final rnd = math.Random(3);
+      final p = Paint()..color = const Color(0x99555555);
+      for (var i = 0; i < 160; i++) {
+        c.drawCircle(Offset(rnd.nextDouble() * _w, rnd.nextDouble() * _h), 1 + rnd.nextDouble() * 6, p);
+      }
+      for (var i = 0; i < 6; i++) {
+        final x = rnd.nextDouble() * _w;
+        c.drawLine(Offset(x, 0), Offset(x + 30, _h), Paint()
+          ..color = const Color(0x55444444)
+          ..strokeWidth = 1.5);
+      }
+    });
+
+Future<Uint8List> renderBlackSpot() => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = Colors.white);
+      const rect = Rect.fromLTWH(_w * 0.4, _h * 0.3, 380, 300);
+      c.drawOval(
+          rect,
+          Paint()
+            ..shader = const RadialGradient(colors: [Color(0xFF000000), Color(0xFF333333), Color(0x00FFFFFF)])
+                .createShader(rect));
+    });
+
+Future<Uint8List> renderCockroach() => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = const Color(0xFFEEEEEE));
+      c.save();
+      c.translate(1300, 700);
+      c.rotate(-0.6);
+      _painter('🪳', 150, Colors.white).paint(c, Offset.zero);
+      c.restore();
+    });
+
+Future<Uint8List> renderCatPaw() => _draw((c) {
+      c.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = const Color(0xFF0E0E0E));
+      _painter('🐾', 500, Colors.white).paint(c, const Offset(1050, 420));
+      _painter('Кот закрыл объектив', 48, const Color(0x99FFFFFF), weight: FontWeight.normal)
+          .paint(c, const Offset(120, 120));
+    });
+
+final List<PicFx> morePics = [
+  PicFx('💡', 'Лампа перегорела', const Color(0xFFE65100),
+      () => _warning('⚠️', 'Лампа проектора перегорела', 'Код ошибки: E-PULT-42. Обратитесь к технику', const Color(0xFFBF360C))),
+  PicFx('🌀', 'Фильтр засорился', const Color(0xFF5D4037),
+      () => _warning('🌀', 'Воздушный фильтр засорился', 'Подуйте в проектор 3 раза 😄', const Color(0xFF4E342E))),
+  PicFx('🌡️', 'Перегрев', const Color(0xFFC62828),
+      () => _warning('🌡️', 'Проектор перегрелся!', 'Выключение через 60 секунд…', const Color(0xFFB71C1C))),
+  PicFx('🦠', 'Вирус!', const Color(0xFF1B5E20),
+      () => _warning('🦠', 'Найден вирус «Смехотун-2026»', 'Удаление… 3%. Не выключайте устройство', const Color(0xFF1B5E20))),
+  PicFx('⬆️', 'Обновление прошивки', const Color(0xFF0D47A1),
+      () => _warning('⏳', 'Обновление прошивки 1%', 'Не выключайте проектор. Осталось 9 часов', const Color(0xFF0D47A1))),
+  PicFx('🔋', 'Энергосбережение', const Color(0xFF212121),
+      () => _warning('🌙', 'Режим энергосбережения', 'Нажмите любую кнопку, чтобы продолжить', const Color(0xFF111111))),
+  PicFx('📶', 'Слабый сигнал', const Color(0xFF37474F),
+      () => _warning('📶', 'Слабый сигнал', 'Поверните антенну на 90°', const Color(0xFF263238))),
+  PicFx('🌈', 'Профилактика', const Color(0xFF00C0C0), renderColorBars),
+  PicFx('🎯', 'Сетка настройки', const Color(0xFF000000), renderTestGrid),
+  PicFx('🔍', 'Поиск источника', const Color(0xFF0D47A1), renderSearching),
+  PicFx('🔒', 'Проектор заблокирован', const Color(0xFF111111), renderLocked),
+  PicFx('👆', 'Палец на объективе', const Color(0xFFB57258), renderFinger),
+  PicFx('🌫️', 'Пыль и царапины', const Color(0xFF9E9E9E), renderDust),
+  PicFx('⚫', 'Чёрное пятно', const Color(0xFF424242), renderBlackSpot),
+  PicFx('🪳', 'Таракан на экране', const Color(0xFFBDBDBD), renderCockroach),
+  PicFx('🐾', 'Кот на объективе', const Color(0xFF0E0E0E), renderCatPaw),
 ];

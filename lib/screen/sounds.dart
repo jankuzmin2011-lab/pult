@@ -176,14 +176,283 @@ List<double> _drumroll() {
   return [...out, ..._tone(110, 0.5, vol: 0.8, decay: 6)];
 }
 
+// ---------- Пердёж и другие смешные звуки ----------
+
+/// Синтез «пука»: низкий дребезжащий тон + шум, частота плавает.
+List<double> _fartCore({
+  required double seconds,
+  required double f0,
+  required double f1,
+  double wet = 0.25,
+  double flutter = 22,
+  double sputter = 0,
+  int seed = 1,
+  double vol = 0.9,
+}) {
+  final rnd = math.Random(seed);
+  final n = _n(seconds);
+  final out = List<double>.filled(n, 0);
+  var phase = 0.0;
+  var jitter = 0.0;
+  var noiseLp = 0.0;
+  var lp = 0.0;
+  var gate = 1.0;
+  for (var i = 0; i < n; i++) {
+    final t = i / _rate;
+    final pr = i / n;
+    if (i % 110 == 0) jitter = (rnd.nextDouble() - 0.5) * 0.35;
+    final f = (f0 + (f1 - f0) * pr) * (1 + jitter);
+    phase += 2 * math.pi * f / _rate;
+    final buzz = math.sin(phase) + 0.7 * math.sin(2 * phase) + 0.45 * math.sin(3 * phase) + 0.3 * math.sin(4 * phase);
+    noiseLp += 0.08 * ((rnd.nextDouble() * 2 - 1) - noiseLp);
+    if (sputter > 0 && i % 300 == 0) gate = rnd.nextDouble() < sputter ? 0.15 : 1.0;
+    final flap = 0.55 + 0.45 * math.sin(2 * math.pi * (flutter + 6 * math.sin(t * 3)) * t);
+    var env = 1.0;
+    if (t < 0.03) env = t / 0.03;
+    if (pr > 0.75) env *= (1 - pr) / 0.25;
+    final v = (buzz * 0.32 + noiseLp * 3 * wet) * flap * env * gate;
+    lp += 0.3 * (v - lp);
+    out[i] = (vol * lp).clamp(-1.0, 1.0).toDouble();
+  }
+  return out;
+}
+
+List<double> _fartShort() => _fartCore(seconds: 0.45, f0: 120, f1: 85, seed: 2);
+List<double> _fartLong() => _fartCore(seconds: 2.4, f0: 95, f1: 48, seed: 3, flutter: 18);
+List<double> _fartWet() => _fartCore(seconds: 1.3, f0: 80, f1: 55, wet: 0.9, sputter: 0.35, seed: 4);
+List<double> _fartSqueak() => _fartCore(seconds: 0.9, f0: 260, f1: 170, wet: 0.1, seed: 5, flutter: 30);
+List<double> _fartThunder() => _fartCore(seconds: 1.8, f0: 60, f1: 34, wet: 0.5, seed: 6, flutter: 14, vol: 1);
+List<double> _fartTriple() => [
+      ..._fartCore(seconds: 0.35, f0: 110, f1: 90, seed: 7),
+      ..._silence(0.15),
+      ..._fartCore(seconds: 0.3, f0: 130, f1: 100, seed: 8),
+      ..._silence(0.2),
+      ..._fartCore(seconds: 0.9, f0: 100, f1: 60, seed: 9),
+    ];
+List<double> _fartMachineGun() => [
+      for (var i = 0; i < 9; i++) ...[
+        ..._fartCore(seconds: 0.12, f0: 115 + i * 4.0, f1: 95, seed: 20 + i),
+        ..._silence(0.05),
+      ],
+    ];
+List<double> _fartSlow() => _fartCore(seconds: 3.5, f0: 75, f1: 40, wet: 0.35, sputter: 0.2, seed: 11, flutter: 10);
+List<double> _balloon() {
+  final n = _n(1.8);
+  final out = List<double>.filled(n, 0);
+  var phase = 0.0;
+  for (var i = 0; i < n; i++) {
+    final t = i / _rate;
+    final pr = i / n;
+    final f = 520 - 380 * pr + 30 * math.sin(2 * math.pi * 18 * t);
+    phase += 2 * math.pi * f / _rate;
+    final saw = 2 * ((phase / (2 * math.pi)) % 1.0) - 1;
+    out[i] = 0.35 * saw * (pr > 0.9 ? (1 - pr) / 0.1 : 1);
+  }
+  return out;
+}
+
+List<double> _burp() => _fartCore(seconds: 0.9, f0: 140, f1: 95, wet: 0.15, seed: 31, flutter: 40);
+
+List<double> _square(double f, double seconds, {double vol = 0.25}) {
+  final n = _n(seconds);
+  return [
+    for (var i = 0; i < n; i++) (math.sin(2 * math.pi * f * i / _rate) >= 0 ? vol : -vol) * (n - i < 300 ? (n - i) / 300 : 1),
+  ];
+}
+
+List<double> _police() => [
+      for (var r = 0; r < 4; r++) ...[..._tone(650, 0.45, vol: 0.5), ..._tone(950, 0.45, vol: 0.5)],
+    ];
+List<double> _ambulance() {
+  final out = <double>[];
+  for (var r = 0; r < 6; r++) {
+    out..addAll(_sweep(700, 1500, 0.25))..addAll(_sweep(1500, 700, 0.25));
+  }
+  return out;
+}
+
+List<double> _smokeAlarm() => [
+      for (var r = 0; r < 3; r++) ...[
+        for (var i = 0; i < 3; i++) ...[..._tone(3100, 0.45, vol: 0.4), ..._silence(0.08)],
+        ..._silence(0.8),
+      ],
+    ];
+List<double> _phone() {
+  final out = <double>[];
+  for (var r = 0; r < 3; r++) {
+    final n = _n(1.6);
+    for (var i = 0; i < n; i++) {
+      final t = i / _rate;
+      final on = (t * 20).floor().isEven ? 1.0 : 0.4;
+      out.add(0.3 * on * (math.sin(2 * math.pi * 440 * t) + math.sin(2 * math.pi * 480 * t)));
+    }
+    out.addAll(_silence(1.2));
+  }
+  return out;
+}
+
+List<double> _cuckoo() => [
+      for (var r = 0; r < 4; r++) ...[..._tone(784, 0.28, decay: 3), ..._tone(622, 0.45, decay: 3), ..._silence(0.3)],
+    ];
+List<double> _boing() {
+  final n = _n(1.0);
+  var phase = 0.0;
+  return [
+    for (var i = 0; i < n; i++)
+      () {
+        final t = i / _rate;
+        final f = 220 + 160 * math.sin(2 * math.pi * 9 * t) * math.exp(-3 * t);
+        phase += 2 * math.pi * f / _rate;
+        return 0.6 * math.sin(phase) * math.exp(-2.5 * t);
+      }(),
+  ];
+}
+
+List<double> _slideUp() => _sweep(300, 2000, 1.0, vol: 0.5);
+List<double> _slideDown() => _sweep(2000, 250, 1.0, vol: 0.5);
+List<double> _ufo() {
+  final n = _n(3);
+  var phase = 0.0;
+  return [
+    for (var i = 0; i < n; i++)
+      () {
+        final t = i / _rate;
+        final f = 900 + 400 * math.sin(2 * math.pi * 7 * t);
+        phase += 2 * math.pi * f / _rate;
+        return 0.4 * math.sin(phase);
+      }(),
+  ];
+}
+
+List<double> _robot() {
+  final rnd = math.Random(12);
+  return [
+    for (var i = 0; i < 14; i++) ..._square(300 + rnd.nextInt(1200).toDouble(), 0.09),
+  ];
+}
+
+List<double> _heartbeat() {
+  List<double> thump(double f) => _tone(f, 0.18, vol: 0.9, decay: 18);
+  return [for (var i = 0; i < 6; i++) ...[...thump(60), ..._silence(0.12), ...thump(55), ..._silence(0.55)]];
+}
+
+List<double> _staticNoise() {
+  final rnd = math.Random(4);
+  return [for (var i = 0; i < _n(3); i++) 0.35 * (rnd.nextDouble() * 2 - 1)];
+}
+
+List<double> _spooky() {
+  final n = _n(4);
+  var phase = 0.0;
+  return [
+    for (var i = 0; i < n; i++)
+      () {
+        final t = i / _rate;
+        final f = 440 + 120 * math.sin(2 * math.pi * 0.5 * t) + 12 * math.sin(2 * math.pi * 6 * t);
+        phase += 2 * math.pi * f / _rate;
+        return 0.35 * math.sin(phase) * math.min(1.0, t);
+      }(),
+  ];
+}
+
+List<double> _tick() => [for (var i = 0; i < 8; i++) ...[..._tone(2500, 0.02, vol: 0.8), ..._silence(0.48)]];
+List<double> _censor() => _tone(1000, 0.9, vol: 0.5);
+List<double> _gameOver() => [
+      ..._square(784, 0.18),
+      ..._square(659, 0.18),
+      ..._square(523, 0.18),
+      ..._square(392, 0.5),
+    ];
+List<double> _coin() => [..._square(988, 0.08), ..._square(1319, 0.35)];
+List<double> _powerUp() => [for (var i = 0; i < 10; i++) ..._square(400 + i * 90.0, 0.05)];
+List<double> _explosion() {
+  final rnd = math.Random(9);
+  final n = _n(2);
+  var lp = 0.0;
+  return [
+    for (var i = 0; i < n; i++)
+      () {
+        final t = i / _rate;
+        lp += (0.05 + 0.3 * math.exp(-t * 3)) * ((rnd.nextDouble() * 2 - 1) - lp);
+        return 1.6 * lp * math.exp(-t * 1.8);
+      }(),
+  ];
+}
+
+List<double> _applause() {
+  final rnd = math.Random(15);
+  final n = _n(3);
+  return [
+    for (var i = 0; i < n; i++)
+      () {
+        final t = i / _rate;
+        final clap = math.exp(-((t * 23) % 1.0) * 14) * (0.6 + 0.4 * rnd.nextDouble());
+        return 0.5 * clap * (rnd.nextDouble() * 2 - 1);
+      }(),
+  ];
+}
+
+List<double> _horn() => [..._square(220, 0.4, vol: 0.4), ..._silence(0.1), ..._square(220, 0.9, vol: 0.4)];
+List<double> _drip() => [for (var i = 0; i < 5; i++) ...[..._sweep(900, 1600, 0.06, vol: 0.5), ..._silence(0.5)]];
+List<double> _snore() {
+  final n = _n(4);
+  final rnd = math.Random(2);
+  var lp = 0.0;
+  return [
+    for (var i = 0; i < n; i++)
+      () {
+        final t = i / _rate;
+        final breath = math.max(0.0, math.sin(2 * math.pi * 0.5 * t));
+        lp += 0.06 * ((rnd.nextDouble() * 2 - 1) - lp);
+        return breath * (0.4 * math.sin(2 * math.pi * 70 * t) * (0.5 + 0.5 * math.sin(2 * math.pi * 35 * t)) + lp * 2);
+      }(),
+  ];
+}
+
+const List<SoundFx> fartFx = [
+  SoundFx('💨', 'Пук короткий', _fartShort),
+  SoundFx('💨', 'Пук длинный', _fartLong),
+  SoundFx('💩', 'Мокрый пук', _fartWet),
+  SoundFx('🐭', 'Пук-пищалка', _fartSqueak),
+  SoundFx('⛈️', 'Пук-гром', _fartThunder),
+  SoundFx('3️⃣', 'Тройной пук', _fartTriple),
+  SoundFx('🔫', 'Пук-пулемёт', _fartMachineGun),
+  SoundFx('🐢', 'Медленный пук', _fartSlow),
+  SoundFx('🎈', 'Сдувшийся шарик', _balloon),
+  SoundFx('🤢', 'Отрыжка', _burp),
+];
+
 const List<SoundFx> soundFx = [
   SoundFx('🚨', 'Сирена', _siren),
+  SoundFx('🚓', 'Полиция', _police),
+  SoundFx('🚑', 'Скорая', _ambulance),
+  SoundFx('🔥', 'Пожарная тревога', _smokeAlarm),
   SoundFx('🔔', 'Звонок в дверь', _doorbell),
-  SoundFx('⏰', 'Будильник', _alarm),
-  SoundFx('🔫', 'Лазер пиу-пиу', _laser),
-  SoundFx('🦟', 'Комар', _mosquito),
   SoundFx('🚪', 'Стук в дверь', _knock),
+  SoundFx('☎️', 'Телефон звонит', _phone),
+  SoundFx('⏰', 'Будильник', _alarm),
+  SoundFx('🐦', 'Кукушка', _cuckoo),
+  SoundFx('🦟', 'Комар', _mosquito),
+  SoundFx('🔫', 'Лазер пиу-пиу', _laser),
+  SoundFx('🛸', 'НЛО', _ufo),
+  SoundFx('🤖', 'Робот', _robot),
   SoundFx('🎺', 'Фанфары', _fanfare),
-  SoundFx('😢', 'Провал (уа-уа-уа)', _fail),
+  SoundFx('😢', 'Провал', _fail),
   SoundFx('🥁', 'Барабанная дробь', _drumroll),
+  SoundFx('👏', 'Аплодисменты', _applause),
+  SoundFx('💥', 'Взрыв', _explosion),
+  SoundFx('🎮', 'Игра окончена', _gameOver),
+  SoundFx('🪙', 'Монетка', _coin),
+  SoundFx('⭐', 'Бонус', _powerUp),
+  SoundFx('🦘', 'Боинг', _boing),
+  SoundFx('⬆️', 'Свисток вверх', _slideUp),
+  SoundFx('⬇️', 'Свисток вниз', _slideDown),
+  SoundFx('❤️', 'Сердцебиение', _heartbeat),
+  SoundFx('📺', 'Шум помех', _staticNoise),
+  SoundFx('👻', 'Страшный звук', _spooky),
+  SoundFx('🕰️', 'Тиканье часов', _tick),
+  SoundFx('🤬', 'Пииип (цензура)', _censor),
+  SoundFx('📯', 'Гудок', _horn),
+  SoundFx('💧', 'Капли', _drip),
+  SoundFx('😴', 'Храп', _snore),
 ];

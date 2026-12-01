@@ -1,7 +1,7 @@
 name: home_remote
 description: Пульт для телевизоров и проекторов (Android TV / Xiaomi, Samsung, LG, PJLink).
 publish_to: 'none'
-version: 2.0.0+3
+version: 3.0.0+4
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -13,6 +13,8 @@ dependencies:
   pointycastle: ^3.9.1
   shared_preferences: ^2.2.3
   image_picker: ^1.1.2
+  audioplayers: ^6.1.0
+  video_player: ^2.9.2
 
 flutter:
   uses-material-design: true

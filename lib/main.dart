@@ -7,6 +7,7 @@ import 'ui/bt_setup_screen.dart';
 import 'ui/ir_setup_screen.dart';
 import 'ui/kit.dart';
 import 'ui/remote_screen.dart';
+import 'util/scanner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,80 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<Device> get _devices => Storage.instance.devices;
+
+  @override
+  void initState() {
+    super.initState();
+    NetScan.instance.scan();
+  }
+
+  Future<void> _quickAdd(FoundDevice f) async {
+    final d = Device(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: f.name,
+      ip: f.ip,
+      type: f.type,
+    );
+    await Storage.instance.add(d);
+    if (!mounted) return;
+    setState(() {});
+    _open(d);
+  }
+
+  Widget _nearby() {
+    final net = NetScan.instance;
+    return ValueListenableBuilder<List<FoundDevice>>(
+      valueListenable: net.found,
+      builder: (context, found, _) {
+        final fresh = found.where((f) => !_devices.any((d) => d.ip == f.ip)).toList();
+        return ValueListenableBuilder<double?>(
+          valueListenable: net.progress,
+          builder: (context, p, _) {
+            if (fresh.isEmpty && p == null) return const SizedBox();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: SectionTitle('✨ Найдено рядом')),
+                    if (p != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text('ищу ${(p * 100).round()}%', style: const TextStyle(color: Pal.muted)),
+                      ),
+                  ],
+                ),
+                for (final f in fresh)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Box(
+                      color: const Color(0xFF1E2A4A),
+                      onTap: () => _quickAdd(f),
+                      child: Row(
+                        children: [
+                          Text(f.type.isWifiProjector ? '📽️' : '📺', style: const TextStyle(fontSize: 28)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(f.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                                Text(f.ip, style: const TextStyle(color: Pal.muted, fontSize: 12)),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.add_circle, color: Pal.green, size: 30),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 
   Future<void> _add(Widget screen) async {
     final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => screen));
@@ -141,6 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+            _nearby(),
             const SectionTitle('Мои устройства'),
             if (_devices.isEmpty)
               const Box(

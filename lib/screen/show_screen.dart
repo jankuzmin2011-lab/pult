@@ -1,20 +1,24 @@
-// Экран «Картинки и звуки на экран»: приколы, звуки, своё фото и текст.
+// Экран «Приколы на экран»: картинки, анимации, звуки, видео — на телевизор, проектор или телефон.
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../drivers/driver.dart';
 import '../ui/kit.dart';
+import '../util/phone.dart';
 import '../util/scanner.dart';
+import 'animations.dart';
 import 'cast.dart';
 import 'dlna.dart';
+import 'fullscreen.dart';
 import 'media_server.dart';
 import 'pictures.dart';
 import 'sounds.dart';
 
-enum ScreenKind { cast, dlna }
+enum ScreenKind { phone, cast, dlna }
 
 class ScreenTarget {
   final String name;
@@ -24,33 +28,7 @@ class ScreenTarget {
   ScreenTarget(this.name, this.ip, this.kind, [this.dlna]);
 }
 
-Future<void> _scanCast(void Function(ScreenTarget t) onFound) async {
-  final prefixes = await localPrefixes();
-  final ips = <String>[
-    for (final p in prefixes)
-      for (var i = 1; i < 255; i++) '$p$i',
-  ];
-  var index = 0;
-  Future<void> worker() async {
-    while (index < ips.length) {
-      final ip = ips[index];
-      index++;
-      if (await isPortOpen(ip, 8009)) {
-        final name = await castName(ip);
-        onFound(ScreenTarget(name ?? 'Экран с Chromecast (.${ip.split('.').last})', ip, ScreenKind.cast));
-      }
-    }
-  }
-
-  await Future.wait(List.generate(48, (_) => worker()));
-}
-
-Future<void> _scanDlna(void Function(ScreenTarget t) onFound) async {
-  final list = await discoverDlna();
-  for (final r in list) {
-    onFound(ScreenTarget(r.name, r.ip, ScreenKind.dlna, r));
-  }
-}
+final ScreenTarget phoneTarget = ScreenTarget('📱 Этот телефон (на весь экран)', '', ScreenKind.phone);
 
 class ShowScreen extends StatefulWidget {
   const ShowScreen({super.key, this.preferIp});
@@ -61,31 +39,55 @@ class ShowScreen extends StatefulWidget {
 }
 
 class _ShowScreenState extends State<ShowScreen> {
-  final List<ScreenTarget> _targets = <ScreenTarget>[];
-  ScreenTarget? _target;
-  bool _scanning = false;
+  final List<ScreenTarget> _targets = <ScreenTarget>[phoneTarget];
+  ScreenTarget _target = phoneTarget;
+  bool _dlnaSearching = false;
   bool _busy = false;
   String _status = '';
   CastSession? _cast;
-  int _show = 0; // для остановки слайд-шоу/отсчёта
+  AudioPlayer? _player;
+  int _show = 0;
+  final NetScan _net = NetScan.instance;
 
   @override
   void initState() {
     super.initState();
+    _net.castIps.addListener(_onCasts);
+    _onCasts();
     _scan();
   }
 
   @override
   void dispose() {
+    _net.castIps.removeListener(_onCasts);
     _show++;
     _cast?.close();
+    _player?.dispose();
     super.dispose();
+  }
+
+  void _onCasts() {
+    for (final ip in _net.castIps.value) {
+      _add(ScreenTarget('Экран с Chromecast (.${ip.split('.').last})', ip, ScreenKind.cast));
+      castName(ip).then((n) {
+        if (n == null || !mounted) return;
+        setState(() {
+          final i = _targets.indexWhere((t) => t.ip == ip && t.kind == ScreenKind.cast);
+          if (i >= 0) {
+            final old = _targets[i];
+            final upd = ScreenTarget(n, ip, ScreenKind.cast);
+            _targets[i] = upd;
+            if (identical(_target, old)) _target = upd;
+          }
+        });
+      });
+    }
   }
 
   void _add(ScreenTarget t) {
     if (!mounted) return;
     setState(() {
-      final same = _targets.indexWhere((x) => x.ip == t.ip);
+      final same = _targets.indexWhere((x) => x.ip == t.ip && x.kind != ScreenKind.phone);
       if (same >= 0) {
         if (t.kind == ScreenKind.cast && _targets[same].kind == ScreenKind.dlna) {
           if (identical(_target, _targets[same])) _target = t;
@@ -94,25 +96,22 @@ class _ShowScreenState extends State<ShowScreen> {
       } else {
         _targets.add(t);
       }
-      if (_target == null && (widget.preferIp == null || widget.preferIp == t.ip)) _target = t;
+      final pref = widget.preferIp;
+      if (pref != null && pref == t.ip && identical(_target, phoneTarget)) _target = t;
     });
   }
 
   Future<void> _scan() async {
-    if (_scanning) return;
-    setState(() {
-      _scanning = true;
-      _targets.clear();
-      _target = null;
-    });
+    if (_dlnaSearching) return;
+    setState(() => _dlnaSearching = true);
+    _net.scan(force: _targets.length <= 1);
     try {
-      await Future.wait([_scanCast(_add), _scanDlna(_add)]);
+      final list = await discoverDlna();
+      for (final r in list) {
+        _add(ScreenTarget(r.name, r.ip, ScreenKind.dlna, r));
+      }
     } catch (_) {}
-    if (!mounted) return;
-    setState(() {
-      _scanning = false;
-      if (_target == null && _targets.isNotEmpty) _target = _targets.first;
-    });
+    if (mounted) setState(() => _dlnaSearching = false);
   }
 
   String _errorText(Object e) {
@@ -121,14 +120,12 @@ class _ShowScreenState extends State<ShowScreen> {
     return 'Не получилось показать. Проверь, что экран включён, и попробуй ещё раз.';
   }
 
-  /// Отправить на экран готовый файл.
-  Future<bool> _send(Uint8List bytes, String mime) async {
+  /// Отправить готовый файл на выбранный экран (не телефон).
+  Future<void> _sendRemote(Uint8List? bytes, String mime, {String? path}) async {
     final t = _target;
-    if (t == null) {
-      snack(context, 'Сначала выбери экран вверху 👆');
-      return false;
-    }
-    final url = await MediaServer.instance.publish(bytes, mime, t.ip);
+    final url = path != null
+        ? await MediaServer.instance.publishFile(path, mime, t.ip)
+        : await MediaServer.instance.publish(bytes!, mime, t.ip);
     if (t.kind == ScreenKind.cast) {
       var c = _cast;
       if (c == null || c.ip != t.ip || !c.isOpen) {
@@ -140,22 +137,25 @@ class _ShowScreenState extends State<ShowScreen> {
     } else {
       await dlnaShow(t.dlna!, url, mime);
     }
-    return true;
   }
 
-  Future<void> _do(String label, Future<Uint8List> Function() make, {String mime = 'image/png'}) async {
-    if (_target == null) {
-      snack(context, 'Сначала выбери экран вверху 👆');
-      return;
-    }
+  Future<void> _picture(String label, Future<Uint8List> Function() make) async {
     _show++;
     setState(() {
       _busy = true;
-      _status = 'Отправляю…';
+      _status = 'Готовлю…';
     });
     try {
-      final bytes = await make();
-      if (await _send(bytes, mime)) _status = 'На экране: $label ✅';
+      final png = await make();
+      if (_target.kind == ScreenKind.phone) {
+        if (mounted) {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FullscreenScreen(image: png)));
+        }
+        _status = 'Показано на телефоне: $label';
+      } else {
+        await _sendRemote(png, 'image/png');
+        _status = 'На экране: $label ✅';
+      }
     } catch (e) {
       _status = '';
       if (mounted) snack(context, _errorText(e));
@@ -163,22 +163,79 @@ class _ShowScreenState extends State<ShowScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _sound(SoundFx s) async {
+    setState(() => _busy = true);
+    try {
+      final wav = toWav(s.make());
+      if (_target.kind == ScreenKind.phone) {
+        final p = _player ??= AudioPlayer();
+        await p.stop();
+        await p.play(BytesSource(wav));
+        _status = '🔊 Играет на телефоне: ${s.title}';
+      } else {
+        await _sendRemote(wav, 'audio/wav');
+        _status = '🔊 Играет на экране: ${s.title}';
+      }
+    } catch (e) {
+      if (mounted) snack(context, _errorText(e));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _anim(AnimFx a) {
+    if (_target.kind != ScreenKind.phone) {
+      snack(context, 'Анимации идут через «📱 Этот телефон» + трансляцию экрана. Переключаю.');
+      setState(() => _target = phoneTarget);
+    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => FullscreenScreen(anim: a)));
+  }
+
   Future<void> _photo() async {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (x == null) return;
     final bytes = await x.readAsBytes();
-    await _do('фото', () => renderPhoto(bytes));
+    await _picture('фото', () => renderPhoto(bytes));
+  }
+
+  Future<void> _video() async {
+    final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
+    if (x == null) return;
+    if (_target.kind == ScreenKind.phone) {
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FullscreenScreen(videoPath: x.path)));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _status = 'Отправляю видео…';
+    });
+    try {
+      final lower = x.path.toLowerCase();
+      final mime = lower.endsWith('.mov')
+          ? 'video/quicktime'
+          : lower.endsWith('.webm')
+              ? 'video/webm'
+              : lower.endsWith('.3gp')
+                  ? 'video/3gpp'
+                  : 'video/mp4';
+      await _sendRemote(null, mime, path: x.path);
+      _status = '🎬 Видео на экране. Не закрывай приложение, пока смотрите.';
+    } catch (e) {
+      _status = '';
+      if (mounted) snack(context, _errorText(e));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _text() async {
     final t = await askText(context, 'Свой текст на экран', 'Например: Привет, класс! 👋');
     if (t == null) return;
-    await _do('текст', () => renderCard(Prank('', t, const Color(0xFF311B92))));
+    await _picture('текст', () => renderCard(Prank('', t, const Color(0xFF311B92))));
   }
 
   Future<void> _countdown() async {
-    if (_target == null) {
-      snack(context, 'Сначала выбери экран вверху 👆');
+    if (_target.kind == ScreenKind.phone) {
+      _anim(animations.firstWhere((a) => a.title.startsWith('Бомба')));
       return;
     }
     final my = ++_show;
@@ -186,35 +243,12 @@ class _ShowScreenState extends State<ShowScreen> {
     try {
       for (var i = 10; i >= 0 && my == _show; i--) {
         final started = DateTime.now();
-        await _send(await renderNumber('$i', i <= 3 ? const Color(0xFFC62828) : const Color(0xFF283593)), 'image/png');
+        await _sendRemote(
+            await renderNumber('$i', i <= 3 ? const Color(0xFFC62828) : const Color(0xFF283593)), 'image/png');
         final spent = DateTime.now().difference(started).inMilliseconds;
         if (spent < 1500) await Future<void>.delayed(Duration(milliseconds: 1500 - spent));
       }
-      if (my == _show) {
-        await _send(await renderNumber('БУМ! 💥', const Color(0xFFFF6F00)), 'image/png');
-        if (mounted) setState(() => _status = 'Отсчёт закончен 💥');
-      }
-    } catch (e) {
-      if (mounted) snack(context, _errorText(e));
-    }
-  }
-
-  Future<void> _slideshow() async {
-    if (_target == null) {
-      snack(context, 'Сначала выбери экран вверху 👆');
-      return;
-    }
-    final my = ++_show;
-    setState(() => _status = 'Слайд-шоу приколов (меняется каждые 6 секунд)…');
-    try {
-      var i = 0;
-      while (my == _show && mounted) {
-        await _send(await renderCard(pranks[i % pranks.length]), 'image/png');
-        i++;
-        for (var w = 0; w < 30 && my == _show; w++) {
-          await Future<void>.delayed(const Duration(milliseconds: 200));
-        }
-      }
+      if (my == _show) await _sendRemote(await renderNumber('БУМ! 💥', const Color(0xFFFF6F00)), 'image/png');
     } catch (e) {
       if (mounted) snack(context, _errorText(e));
     }
@@ -222,21 +256,24 @@ class _ShowScreenState extends State<ShowScreen> {
 
   Future<void> _remove() async {
     _show++;
+    await _player?.stop();
     final t = _target;
-    if (t == null) return;
     try {
       if (t.kind == ScreenKind.cast) {
         await _cast?.stop();
-      } else {
+      } else if (t.kind == ScreenKind.dlna) {
         await dlnaStop(t.dlna!);
       }
-      if (mounted) setState(() => _status = 'Убрано с экрана.');
+      if (mounted) setState(() => _status = 'Остановлено.');
     } catch (e) {
       if (mounted) snack(context, _errorText(e));
     }
   }
 
+  // ---------- Внешний вид ----------
+
   Widget _targetPicker() {
+    final phone = _target.kind == ScreenKind.phone;
     return Box(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -244,33 +281,60 @@ class _ShowScreenState extends State<ShowScreen> {
         children: [
           Row(
             children: [
-              const Text('📺 Куда показать', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+              const Text('Куда показать', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
               const Spacer(),
-              if (_scanning)
-                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              else
-                TextButton(onPressed: _scan, child: const Text('Искать')),
+              ValueListenableBuilder<double?>(
+                valueListenable: _net.progress,
+                builder: (context, p, _) => (p != null || _dlnaSearching)
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : TextButton(onPressed: _scan, child: const Text('Искать')),
+              ),
             ],
           ),
-          if (_targets.isEmpty && !_scanning)
-            const Text(
-              'Не нашёл экранов. Картинки принимают телевизоры и проекторы с Chromecast '
-              '(Xiaomi TV, Google TV, проекторы на Android) или DLNA (Samsung, LG, Sony…). '
-              'Простой проектор без «умной» начинки сам картинку принять не может.',
-              style: TextStyle(color: Pal.muted, fontSize: 12.5),
-            ),
           Wrap(
             spacing: 8,
             runSpacing: 6,
             children: [
               for (final t in _targets)
                 ChoiceChip(
-                  label: Text('${t.name} • ${t.kind == ScreenKind.cast ? 'Cast' : 'DLNA'}'),
+                  label: Text(t.kind == ScreenKind.phone
+                      ? t.name
+                      : '${t.name} • ${t.kind == ScreenKind.cast ? 'Cast' : 'DLNA'}'),
                   selected: identical(_target, t),
                   onSelected: (_) => setState(() => _target = t),
                 ),
             ],
           ),
+          if (phone) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Прикол откроется на весь экран телефона. Чтобы он был на проекторе или телевизоре — '
+              'включи трансляцию экрана: Epson iProjection («Зеркальное отображение»), '
+              '«Трансляция»/«投屏» в шторке Xiaomi или кабель HDMI.',
+              style: TextStyle(color: Pal.muted, fontSize: 12.5),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final ok = await Phone.openApp('com.epson.iprojection');
+                      if (!ok && mounted) snack(context, 'Приложение Epson iProjection не установлено.');
+                    },
+                    child: const Text('Epson iProjection', maxLines: 1),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: Phone.openCastSettings,
+                    child: const Text('Трансляция экрана', maxLines: 1),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -293,13 +357,13 @@ class _ShowScreenState extends State<ShowScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 30)),
+              Text(emoji, style: const TextStyle(fontSize: 28)),
               const SizedBox(height: 4),
               Text(title,
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w800)),
+                  style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w800)),
             ],
           ),
         ),
@@ -320,12 +384,25 @@ class _ShowScreenState extends State<ShowScreen> {
   Widget _picturesTab() => ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
-          const SectionTitle('🤯 Обманки'),
-          _grid([for (final p in specialPics) _tile(p.emoji, p.title, p.bg, () => _do(p.title, p.make))]),
+          const SectionTitle('🤯 Обманки для проектора и ТВ'),
+          _grid([
+            for (final p in [...specialPics, ...morePics]) _tile(p.emoji, p.title, p.bg, () => _picture(p.title, p.make)),
+          ]),
           const SectionTitle('😄 Надписи'),
           _grid([
-            for (final p in pranks) _tile(p.emoji, p.text, p.bg, () => _do(p.text, () => renderCard(p)), fg: p.fg),
+            for (final p in pranks)
+              _tile(p.emoji, p.text, p.bg, () => _picture(p.text, () => renderCard(p)), fg: p.fg),
           ]),
+        ],
+      );
+
+  Widget _animTab() => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+        children: [
+          const SizedBox(height: 8),
+          const Text('Анимации показываются на весь экран телефона. Включи трансляцию экрана — и они на проекторе.',
+              style: TextStyle(color: Pal.muted)),
+          _grid([for (final a in animations) _tile(a.emoji, a.title, a.bg, () => _anim(a))]),
         ],
       );
 
@@ -333,11 +410,16 @@ class _ShowScreenState extends State<ShowScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
           const SizedBox(height: 8),
-          const Text('Звук играет из динамиков телевизора 🔊', style: TextStyle(color: Pal.muted)),
-          _grid([
-            for (final s in soundFx)
-              _tile(s.emoji, s.title, Pal.card2, () => _do(s.title, () async => toWav(s.make()), mime: 'audio/wav')),
-          ]),
+          Text(
+            _target.kind == ScreenKind.phone
+                ? '🔊 Звук играет из телефона (или через трансляцию — из проектора)'
+                : '🔊 Звук играет из динамиков выбранного экрана',
+            style: const TextStyle(color: Pal.muted),
+          ),
+          const SectionTitle('💨 Пердёж'),
+          _grid([for (final s in fartFx) _tile(s.emoji, s.title, const Color(0xFF5D4037), () => _sound(s))]),
+          const SectionTitle('🎵 Остальные звуки'),
+          _grid([for (final s in soundFx) _tile(s.emoji, s.title, Pal.card2, () => _sound(s))]),
         ],
       );
 
@@ -346,28 +428,31 @@ class _ShowScreenState extends State<ShowScreen> {
         children: [
           WideBtn(text: 'Фото из галереи', emoji: '📷', color: Pal.accent, onTap: _busy ? () {} : _photo),
           const SizedBox(height: 10),
+          WideBtn(text: 'Видео из галереи', emoji: '🎬', color: const Color(0xFFC62828), onTap: _busy ? () {} : _video),
+          const SizedBox(height: 10),
           WideBtn(text: 'Свой текст крупно', emoji: '✍️', color: Pal.blue, onTap: _busy ? () {} : _text),
           const SizedBox(height: 10),
           WideBtn(text: 'Обратный отсчёт 10…0', emoji: '⏱️', onTap: _countdown),
-          const SizedBox(height: 10),
-          WideBtn(text: 'Слайд-шоу приколов', emoji: '🎞️', onTap: _slideshow),
         ],
       );
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('🖼️ На экран'),
-          bottom: const TabBar(tabs: [Tab(text: 'Картинки'), Tab(text: 'Звуки'), Tab(text: 'Своё')]),
+          title: const Text('😂 Приколы на экран'),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabs: [Tab(text: 'Картинки'), Tab(text: 'Анимации'), Tab(text: 'Звуки 💨'), Tab(text: 'Своё')],
+          ),
         ),
         body: Column(
           children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: _targetPicker()),
             if (_busy) const LinearProgressIndicator(),
-            Expanded(child: TabBarView(children: [_picturesTab(), _soundsTab(), _ownTab()])),
+            Expanded(child: TabBarView(children: [_picturesTab(), _animTab(), _soundsTab(), _ownTab()])),
             SafeArea(
               top: false,
               child: Container(
@@ -381,8 +466,8 @@ class _ShowScreenState extends State<ShowScreen> {
                     ),
                     FilledButton.tonalIcon(
                       onPressed: _remove,
-                      icon: const Icon(Icons.cancel_presentation),
-                      label: const Text('Убрать'),
+                      icon: const Icon(Icons.stop_circle_outlined),
+                      label: const Text('Стоп'),
                     ),
                   ],
                 ),

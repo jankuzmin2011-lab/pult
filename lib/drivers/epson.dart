@@ -21,6 +21,9 @@ class EpsonDriver extends RemoteDriver {
   bool? _origH;
   bool _blank = false;
   bool _freeze = false;
+  String? _origSource;
+  int _srcIndex = -1;
+  static const List<String> _sources = ['30', 'A0', '10', '11', '41', '52', '53', '56'];
 
   static const Map<RKey, String> _simple = {
     RKey.powerOn: 'PWR ON',
@@ -81,6 +84,15 @@ class EpsonDriver extends RemoteDriver {
         RKey.blueScreen,
         RKey.aspect,
         RKey.colorMode,
+        RKey.blackScreen,
+        RKey.logoScreen,
+        RKey.mirror,
+        RKey.ceiling,
+        RKey.ecoToggle,
+        RKey.nextSource,
+        RKey.sourceRestore,
+        RKey.keystoneUp,
+        RKey.keystoneDown,
       };
 
   // ---------- соединение ----------
@@ -350,6 +362,63 @@ class EpsonDriver extends RemoteDriver {
       case RKey.colorMode:
         {
           await _cycle('CMODE', const ['01', '04', '05', '06', '08', '0C', '10', '11', '12', '14'], 'Режим цвета');
+        }
+      case RKey.blackScreen:
+        {
+          try {
+            await _cmd('MSEL 00');
+          } catch (_) {}
+          _blank = true;
+          await _run('MUTE ON', 'Чёрный экран ⬛');
+        }
+      case RKey.logoScreen:
+        {
+          try {
+            await _cmd('MSEL 02');
+          } catch (_) {}
+          _blank = true;
+          await _run('MUTE ON', 'Заставка-логотип вместо картинки');
+        }
+      case RKey.mirror:
+        {
+          final h = await _get('HREVERSE');
+          await _run('HREVERSE ${h == 'ON' ? 'OFF' : 'ON'}', 'Зеркало 🪞');
+        }
+      case RKey.ceiling:
+        {
+          final v = await _get('VREVERSE');
+          await _run('VREVERSE ${v == 'ON' ? 'OFF' : 'ON'}', 'Переворот по вертикали');
+        }
+      case RKey.ecoToggle:
+        {
+          final l = await _get('LUMINANCE');
+          await _run('LUMINANCE ${l == '01' ? '00' : '01'}', l == '01' ? 'Яркость: обычная 🔆' : 'Яркость: эко 🌙');
+        }
+      case RKey.keystoneUp:
+        await _run('VKEYSTONE INC', 'Трапеция +');
+      case RKey.keystoneDown:
+        await _run('VKEYSTONE DEC', 'Трапеция −');
+      case RKey.nextSource:
+        {
+          _origSource ??= await _get('SOURCE');
+          for (var n = 0; n < _sources.length; n++) {
+            _srcIndex = (_srcIndex + 1) % _sources.length;
+            try {
+              await _cmd('SOURCE ${_sources[_srcIndex]}', timeout: const Duration(seconds: 10));
+              setState(ConnState.connected, 'Вход переключён 🎰');
+              return;
+            } catch (_) {}
+          }
+          setState(ConnState.connected, '⚠️ Не получилось переключить вход.');
+        }
+      case RKey.sourceRestore:
+        {
+          final o = _origSource;
+          if (o != null) {
+            await _run('SOURCE $o', 'Вход вернулся обратно');
+            _origSource = null;
+            _srcIndex = -1;
+          }
         }
       default:
         return;

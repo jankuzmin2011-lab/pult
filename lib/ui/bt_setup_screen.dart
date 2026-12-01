@@ -17,6 +17,13 @@ class _BtSetupScreenState extends State<BtSetupScreen> {
   String _msg = '';
   List<BtDeviceInfo> _devices = const [];
 
+  @override
+  void initState() {
+    super.initState();
+    // Сразу начинаем искать
+    WidgetsBinding.instance.addPostFrameCallback((_) => _search());
+  }
+
   void _say(String m) {
     if (mounted) setState(() => _msg = m);
   }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../ir/ir.dart';
 import '../models.dart';
+import '../util/scanner.dart';
 import 'kit.dart';
 
 const List<String> _popularTv = [
@@ -38,6 +39,7 @@ class _IrSetupScreenState extends State<IrSetupScreen> {
   @override
   void initState() {
     super.initState();
+    NetScan.instance.scan();
     _load();
     IrBlaster.available().then((v) {
       if (mounted) setState(() => _hasIr = v);
@@ -52,6 +54,35 @@ class _IrSetupScreenState extends State<IrSetupScreen> {
   Future<void> _open(String brand) async {
     final d = await Navigator.of(context).push<Device>(
       MaterialPageRoute(builder: (_) => IrTestScreen(kind: _kind, brand: brand)),
+    );
+    if (d != null && mounted) Navigator.pop(context, d);
+  }
+
+  /// Подсказки марки по технике, найденной в Wi-Fi.
+  List<(String, String)> _hints(List<FoundDevice> found) {
+    final out = <(String, String)>{};
+    for (final f in found) {
+      switch (f.type) {
+        case DeviceType.epson:
+          out.add(('projector', 'Epson'));
+        case DeviceType.nec:
+          out.add(('projector', 'NEC'));
+        case DeviceType.samsung:
+          out.add(('tv', 'Samsung'));
+        case DeviceType.lg:
+          out.add(('tv', 'LG'));
+        case DeviceType.androidTv:
+          out.add(('tv', 'Xiaomi'));
+        default:
+          break;
+      }
+    }
+    return out.toList();
+  }
+
+  Future<void> _openHint(String kind, String brand) async {
+    final d = await Navigator.of(context).push<Device>(
+      MaterialPageRoute(builder: (_) => IrTestScreen(kind: kind, brand: brand)),
     );
     if (d != null && mounted) Navigator.pop(context, d);
   }
@@ -99,6 +130,40 @@ class _IrSetupScreenState extends State<IrSetupScreen> {
                 _brands = const [];
               });
               _load();
+            },
+          ),
+          ValueListenableBuilder<List<FoundDevice>>(
+            valueListenable: NetScan.instance.found,
+            builder: (context, found, _) {
+              final hints = _hints(found);
+              if (hints.isEmpty) return const SizedBox();
+              return Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Box(
+                  color: const Color(0xFF1E2A4A),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('✨ Нашёл в Wi-Fi — открой пульт этой марки:',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final h in hints)
+                            ActionChip(
+                              avatar: Text(h.$1 == 'tv' ? '📺' : '📽️'),
+                              label: Text(h.$2, style: const TextStyle(fontWeight: FontWeight.w800)),
+                              backgroundColor: Pal.card2,
+                              onPressed: () => _openHint(h.$1, h.$2),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
             },
           ),
           const SizedBox(height: 14),

@@ -2,6 +2,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../drivers/samsung.dart';
 import '../models.dart';
 
@@ -51,26 +53,29 @@ Future<bool> isPortOpen(String ip, int port) async {
   }
 }
 
-Future<FoundDevice?> probe(String ip) async {
-  final ports = [6466, 8002, 8001, 3001, 3000, 3629, 7142, 4352];
+/// Проверка одного адреса. cast — есть ли Chromecast (можно показывать картинки).
+Future<(FoundDevice?, bool)> probe(String ip) async {
+  final ports = [6466, 8002, 8001, 3001, 3000, 3629, 7142, 4352, 8009];
   final open = await Future.wait(ports.map((p) => isPortOpen(ip, p)));
   final last = ip.split('.').last;
-  if (open[0]) return FoundDevice(ip, DeviceType.androidTv, 'Android TV / Xiaomi (.$last)');
+  final cast = open[8];
+  if (open[0]) return (FoundDevice(ip, DeviceType.androidTv, 'Android TV / Xiaomi (.$last)'), cast);
   if (open[1] || open[2]) {
     final n = await samsungName(ip);
-    return FoundDevice(ip, DeviceType.samsung, n ?? 'Samsung TV (.$last)');
+    return (FoundDevice(ip, DeviceType.samsung, n ?? 'Samsung TV (.$last)'), cast);
   }
-  if (open[3] || open[4]) return FoundDevice(ip, DeviceType.lg, 'LG TV (.$last)');
-  if (open[5]) return FoundDevice(ip, DeviceType.epson, 'Проектор Epson (.$last)');
-  if (open[6]) return FoundDevice(ip, DeviceType.nec, 'Проектор NEC (.$last)');
-  if (open[7]) return FoundDevice(ip, DeviceType.projector, 'Проектор (.$last)');
-  return null;
+  if (open[3] || open[4]) return (FoundDevice(ip, DeviceType.lg, 'LG TV (.$last)'), cast);
+  if (open[5]) return (FoundDevice(ip, DeviceType.epson, 'Проектор Epson (.$last)'), cast);
+  if (open[6]) return (FoundDevice(ip, DeviceType.nec, 'Проектор NEC (.$last)'), cast);
+  if (open[7]) return (FoundDevice(ip, DeviceType.projector, 'Проектор (.$last)'), cast);
+  return (null, cast);
 }
 
 /// Проверяет все адреса сети. onProgress — от 0 до 1.
 Future<List<FoundDevice>> scanNetwork({
   required void Function(double progress) onProgress,
   required void Function(FoundDevice d) onFound,
+  void Function(String ip)? onCast,
 }) async {
   final prefixes = await localPrefixes();
   if (prefixes.isEmpty) {
@@ -83,17 +88,19 @@ Future<List<FoundDevice>> scanNetwork({
   final found = <FoundDevice>[];
   var done = 0;
   var index = 0;
-  const workers = 40;
+  const workers = 48;
 
   Future<void> worker() async {
     while (index < ips.length) {
       final ip = ips[index];
       index++;
-      final d = await probe(ip);
+      final r = await probe(ip);
+      final d = r.$1;
       if (d != null) {
         found.add(d);
         onFound(d);
       }
+      if (r.$2 && onCast != null) onCast(ip);
       done++;
       onProgress(done / ips.length);
     }
@@ -101,4 +108,59 @@ Future<List<FoundDevice>> scanNetwork({
 
   await Future.wait(List.generate(workers, (_) => worker()));
   return found;
+}
+
+/// Общий поиск: один на всё приложение, результаты запоминаются.
+class NetScan {
+  NetScan._();
+  static final NetScan instance = NetScan._();
+
+  final ValueNotifier<List<FoundDevice>> found = ValueNotifier<List<FoundDevice>>(const []);
+  final ValueNotifier<Set<String>> castIps = ValueNotifier<Set<String>>(const {});
+  final ValueNotifier<double?> progress = ValueNotifier<double?>(null);
+  final ValueNotifier<String?> error = ValueNotifier<String?>(null);
+  DateTime? _last;
+  Future<void>? _running;
+
+  bool get scanning => _running != null;
+
+  /// Ищет, если давно не искали (или force).
+  Future<void> scan({bool force = false}) {
+    final r = _running;
+    if (r != null) return r;
+    final last = _last;
+    if (!force && last != null && DateTime.now().difference(last).inSeconds < 90) {
+      return Future<void>.value();
+    }
+    final f = _scan();
+    _running = f;
+    return f;
+  }
+
+  Future<void> _scan() async {
+    progress.value = 0;
+    error.value = null;
+    final list = <FoundDevice>[];
+    final casts = <String>{};
+    try {
+      await scanNetwork(
+        onProgress: (p) => progress.value = p,
+        onFound: (d) {
+          list.add(d);
+          found.value = List<FoundDevice>.of(list);
+        },
+        onCast: (ip) {
+          casts.add(ip);
+          castIps.value = Set<String>.of(casts);
+        },
+      );
+      found.value = List<FoundDevice>.of(list);
+      castIps.value = Set<String>.of(casts);
+      _last = DateTime.now();
+    } catch (e) {
+      error.value = e.toString().replaceFirst('Exception: ', '');
+    }
+    progress.value = null;
+    _running = null;
+  }
 }

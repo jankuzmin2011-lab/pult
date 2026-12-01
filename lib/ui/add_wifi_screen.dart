@@ -13,17 +13,14 @@ class AddWifiScreen extends StatefulWidget {
 }
 
 class _AddWifiScreenState extends State<AddWifiScreen> {
-  bool _scanning = false;
-  double _progress = 0;
-  String? _error;
-  final List<FoundDevice> _found = <FoundDevice>[];
   final _ipCtrl = TextEditingController();
   DeviceType _type = DeviceType.androidTv;
+  final NetScan _net = NetScan.instance;
 
   @override
   void initState() {
     super.initState();
-    _scan();
+    _net.scan();
   }
 
   @override
@@ -32,27 +29,8 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
     super.dispose();
   }
 
-  Future<void> _scan() async {
-    if (_scanning) return;
-    setState(() {
-      _scanning = true;
-      _progress = 0;
-      _error = null;
-      _found.clear();
-    });
-    try {
-      await scanNetwork(
-        onProgress: (p) {
-          if (mounted) setState(() => _progress = p);
-        },
-        onFound: (d) {
-          if (mounted) setState(() => _found.add(d));
-        },
-      );
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-    }
-    if (mounted) setState(() => _scanning = false);
+  void _scan() {
+    _net.scan(force: true);
   }
 
   bool _added(String ip) => Storage.instance.devices.any((d) => d.ip == ip);
@@ -91,62 +69,81 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
           const Text('Телефон и техника должны быть в одной Wi-Fi сети.',
               style: TextStyle(color: Pal.muted)),
           const SizedBox(height: 12),
-          if (_scanning)
-            Box(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Ищу… ${(_progress * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(value: _progress, minHeight: 8),
-                  ),
-                ],
-              ),
-            ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(_error!, style: const TextStyle(color: Pal.red)),
-            ),
-          for (final f in _found)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Box(
-                onTap: () => _finish(f.ip, f.type, f.name),
-                child: Row(
+          ValueListenableBuilder<double?>(
+            valueListenable: _net.progress,
+            builder: (context, p, _) {
+              if (p == null) return const SizedBox();
+              return Box(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(f.type.isWifiProjector ? '📽️' : '📺', style: const TextStyle(fontSize: 32)),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    Text('Ищу… ${(p * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(value: p, minHeight: 8),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          ValueListenableBuilder<String?>(
+            valueListenable: _net.error,
+            builder: (context, e, _) => e == null
+                ? const SizedBox()
+                : Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(e, style: const TextStyle(color: Pal.red)),
+                  ),
+          ),
+          ValueListenableBuilder<List<FoundDevice>>(
+            valueListenable: _net.found,
+            builder: (context, found, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final f in found)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Box(
+                      onTap: () => _finish(f.ip, f.type, f.name),
+                      child: Row(
                         children: [
-                          Text(f.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                          Text('${f.type.title} • ${f.ip}', style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                          Text(f.type.isWifiProjector ? '📽️' : '📺', style: const TextStyle(fontSize: 32)),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(f.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                Text('${f.type.title} • ${f.ip}',
+                                    style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                              ],
+                            ),
+                          ),
+                          _added(f.ip)
+                              ? const Text('уже есть', style: TextStyle(color: Pal.muted))
+                              : const Icon(Icons.add_circle, color: Pal.green, size: 30),
                         ],
                       ),
                     ),
-                    _added(f.ip)
-                        ? const Text('уже есть', style: TextStyle(color: Pal.muted))
-                        : const Icon(Icons.add_circle, color: Pal.green, size: 30),
-                  ],
-                ),
-              ),
+                  ),
+                if (found.isEmpty && !_net.scanning)
+                  const Box(
+                    child: Text(
+                      'Ничего не нашлось 🤔\n'
+                      '• Включи телевизор или проектор.\n'
+                      '• Проверь, что телефон в той же Wi-Fi сети.\n'
+                      '• У Epson включи в меню: Сеть → Управление по сети (и «Режим ожидания: Связь вкл.»).\n'
+                      '• Нет Wi-Fi у техники? Используй ИК-пульт или Bluetooth на главном экране.',
+                    ),
+                  ),
+              ],
             ),
-          if (!_scanning && _found.isEmpty && _error == null)
-            const Box(
-              child: Text(
-                'Ничего не нашлось 🤔\n'
-                '• Включи телевизор или проектор.\n'
-                '• Проверь, что телефон в той же Wi-Fi сети.\n'
-                '• Нет Wi-Fi у техники? Используй ИК-пульт или Bluetooth на главном экране.',
-              ),
-            ),
+          ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: _scanning ? null : _scan,
+            onPressed: _scan,
             icon: const Icon(Icons.refresh),
             label: const Text('Искать снова'),
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
