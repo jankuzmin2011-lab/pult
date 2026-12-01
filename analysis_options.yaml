@@ -1,0 +1,3 @@
+analyzer:
+  errors:
+    unnecessary_non_null_assertion: ignore
