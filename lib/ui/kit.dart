@@ -1,34 +1,60 @@
-// Дизайн-система «жидкое стекло»: фон, стеклянные карточки, кнопки с откликом и вибрацией.
-import 'dart:ui' as ui;
-
+// Дизайн-система: спокойный тёмный стиль как в банковских приложениях,
+// карточки-списки, шрифт Inter и настоящее «жидкое стекло» для кнопок и меню.
+import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../drivers/driver.dart';
 import '../models.dart';
+import 'glass.dart';
+
+export 'glass.dart';
 
 class Pal {
-  static const Color bg = Color(0xFF070A1C);
-  static const Color sheet = Color(0xFF141832);
-  static const Color card = Color(0x1AFFFFFF); // стекло
-  static const Color card2 = Color(0x26FFFFFF); // стекло поплотнее
-  static const Color line = Color(0x33FFFFFF);
-  static const Color accent = Color(0xFF8B5CF6);
-  static const Color blue = Color(0xFF3B82F6);
-  static const Color pink = Color(0xFFEC4899);
-  static const Color red = Color(0xFFF43F5E);
-  static const Color green = Color(0xFF10B981);
-  static const Color orange = Color(0xFFF59E0B);
-  static const Color cyan = Color(0xFF06B6D4);
-  static const Color muted = Color(0xFFA5ABD6);
-  static const Color text = Color(0xFFF4F5FF);
+  static const Color bg = Color(0xFF050608);
+  static const Color surface = Color(0xFF111216); // карточки
+  static const Color surface2 = Color(0xFF1A1B21); // внутри карточек
+  static const Color surface3 = Color(0xFF25262E);
+  static const Color sheet = Color(0xFF141519);
+  static const Color card = Color(0x14FFFFFF);
+  static const Color card2 = Color(0x1FFFFFFF);
+  static const Color line = Color(0x17FFFFFF);
 
-  static const List<Color> gWifi = [Color(0xFF7C3AED), Color(0xFF2563EB)];
-  static const List<Color> gIr = [Color(0xFFE11D48), Color(0xFFF97316)];
-  static const List<Color> gBt = [Color(0xFF2563EB), Color(0xFF06B6D4)];
-  static const List<Color> gFun = [Color(0xFFDB2777), Color(0xFF7C3AED)];
-  static const List<Color> gPhone = [Color(0xFF059669), Color(0xFF10B981)];
-  static const List<Color> gGold = [Color(0xFFB45309), Color(0xFFF59E0B)];
+  static const Color text = Color(0xFFF5F5F7);
+  static const Color muted = Color(0xFF8E8E93);
+  static const Color faint = Color(0xFF55555E);
+
+  static const Color accent = Color(0xFF0A84FF);
+  static const Color accentLight = Color(0xFF5EADFF);
+  static const Color blue = Color(0xFF0A84FF);
+  static const Color green = Color(0xFF30D158);
+  static const Color red = Color(0xFFFF453A);
+  static const Color orange = Color(0xFFFF9F0A);
+  static const Color yellow = Color(0xFFFFD60A);
+  static const Color pink = Color(0xFFFF375F);
+  static const Color cyan = Color(0xFF64D2FF);
+  static const Color indigo = Color(0xFF5E5CE6);
+  static const Color purple = Color(0xFFBF5AF2);
+
+  // Пары цветов (тёмный → яркий). Последний цвет — «акцент» плитки.
+  static const List<Color> gWifi = [Color(0xFF0B2547), Color(0xFF0A84FF)];
+  static const List<Color> gIr = [Color(0xFF3D1210), Color(0xFFFF453A)];
+  static const List<Color> gBt = [Color(0xFF0A2A36), Color(0xFF64D2FF)];
+  static const List<Color> gFun = [Color(0xFF3A0F22), Color(0xFFFF375F)];
+  static const List<Color> gPhone = [Color(0xFF0B3019), Color(0xFF30D158)];
+  static const List<Color> gGold = [Color(0xFF3D2806), Color(0xFFFF9F0A)];
+}
+
+/// Стили текста.
+class T {
+  static const TextStyle large = TextStyle(
+      fontFamily: 'InterDisplay', fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.9, height: 1.1, color: Pal.text);
+  static const TextStyle title = TextStyle(
+      fontFamily: 'InterDisplay', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: Pal.text);
+  static const TextStyle headline = TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: Pal.text);
+  static const TextStyle body = TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: -0.2, color: Pal.text);
+  static const TextStyle sub = TextStyle(fontSize: 13.5, letterSpacing: -0.1, color: Pal.muted, height: 1.3);
+  static const TextStyle caption = TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Pal.muted);
 }
 
 // ---------- Вибро-отклик ----------
@@ -69,10 +95,82 @@ class Haptics {
 
 void tap() => Haptics.tap();
 
+// ---------- Эмодзи → аккуратные иконки ----------
+
+const Map<String, IconData> _emojiIcons = {
+  '❄️': Icons.ac_unit_rounded,
+  '⬛': Icons.visibility_off_rounded,
+  '🔌': Icons.input_rounded,
+  '💻': Icons.laptop_rounded,
+  '📼': Icons.videocam_rounded,
+  '💾': Icons.usb_rounded,
+  '🌐': Icons.lan_rounded,
+  '🔁': Icons.swap_horiz_rounded,
+  '🎰': Icons.shuffle_rounded,
+  '↩️': Icons.undo_rounded,
+  '▶️': Icons.play_arrow_rounded,
+  '🖼️': Icons.image_rounded,
+  '📐': Icons.aspect_ratio_rounded,
+  '✨': Icons.auto_fix_high_rounded,
+  '🎨': Icons.palette_rounded,
+  '🙃': Icons.screen_rotation_rounded,
+  '🙂': Icons.restart_alt_rounded,
+  '🪞': Icons.flip_rounded,
+  '↕️': Icons.swap_vert_rounded,
+  '🔵': Icons.crop_square_rounded,
+  '🌗': Icons.brightness_6_rounded,
+  '🔍': Icons.zoom_in_rounded,
+  '🔎': Icons.zoom_out_rounded,
+  '🎯': Icons.center_focus_strong_rounded,
+  '⏶': Icons.expand_less_rounded,
+  '⏷': Icons.expand_more_rounded,
+  '🔉': Icons.volume_down_rounded,
+  '🔊': Icons.volume_up_rounded,
+  '🔇': Icons.volume_off_rounded,
+  '🔈': Icons.volume_mute_rounded,
+  '⚡': Icons.power_settings_new_rounded,
+  '⏻': Icons.power_settings_new_rounded,
+  '🔑': Icons.key_rounded,
+  '📷': Icons.photo_library_rounded,
+  '🎬': Icons.movie_rounded,
+  '✍️': Icons.text_fields_rounded,
+  '⏱️': Icons.timer_rounded,
+  '➕': Icons.add_rounded,
+  '🧹': Icons.delete_sweep_rounded,
+  '📡': Icons.wifi_rounded,
+  '🔴': Icons.settings_remote_rounded,
+  '📱': Icons.smartphone_rounded,
+  '📲': Icons.phonelink_ring_rounded,
+  '📺': Icons.tv_rounded,
+  '📽️': Icons.videocam_rounded,
+  '🎮': Icons.gamepad_rounded,
+  '🔢': Icons.dialpad_rounded,
+  '🎛️': Icons.tune_rounded,
+  '⌨️': Icons.keyboard_rounded,
+  '🔦': Icons.flashlight_on_rounded,
+  '📳': Icons.vibration_rounded,
+  '🔄': Icons.refresh_rounded,
+  '🎲': Icons.casino_rounded,
+  '⭐': Icons.star_rounded,
+  '🔗': Icons.link_rounded,
+  '⚙️': Icons.settings_rounded,
+  '🌙': Icons.nightlight_round,
+  '🔆': Icons.light_mode_rounded,
+  '🎵': Icons.music_note_rounded,
+  '💡': Icons.lightbulb_rounded,
+  '🔙': Icons.arrow_back_rounded,
+  '🏠': Icons.home_rounded,
+};
+
+IconData? emojiIcon(String? e) => e == null ? null : _emojiIcons[e];
+
+/// Убирает эмодзи в начале заголовка («✨ Найдено» → «Найдено»).
+String cleanTitle(String s) => s.replaceFirst(RegExp(r'^[^\p{L}\p{N}«"(]+', unicode: true), '');
+
 // ---------- Тема и фон ----------
 
-class _GlassTransitions extends PageTransitionsBuilder {
-  const _GlassTransitions();
+class _SlideTransitions extends PageTransitionsBuilder {
+  const _SlideTransitions();
 
   @override
   Widget buildTransitions<T>(
@@ -82,46 +180,65 @@ class _GlassTransitions extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(0, 0.035), end: Offset.zero).animate(curved),
-        child: AppBackground(child: child),
-      ),
+    return CupertinoPageTransition(
+      primaryRouteAnimation: animation,
+      secondaryRouteAnimation: secondaryAnimation,
+      linearTransition: false,
+      child: AppBackground(child: child),
     );
   }
 }
 
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: Pal.accent, brightness: Brightness.dark);
+  const scheme = ColorScheme.dark(
+    primary: Pal.accent,
+    onPrimary: Colors.white,
+    secondary: Pal.accent,
+    onSecondary: Colors.white,
+    secondaryContainer: Color(0xFF1B2B44),
+    onSecondaryContainer: Colors.white,
+    surface: Colors.transparent,
+    onSurface: Pal.text,
+    onSurfaceVariant: Pal.muted,
+    surfaceContainerLowest: Pal.bg,
+    surfaceContainerLow: Pal.surface,
+    surfaceContainer: Pal.sheet,
+    surfaceContainerHigh: Pal.surface2,
+    surfaceContainerHighest: Pal.surface3,
+    error: Pal.red,
+    outline: Pal.line,
+    outlineVariant: Pal.line,
+  );
   return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    colorScheme: scheme.copyWith(
-      primary: const Color(0xFFC4B5FD),
-      surface: Colors.transparent,
-      surfaceContainerHigh: Pal.sheet,
-      surfaceContainer: Pal.sheet,
-    ),
+    colorScheme: scheme,
+    fontFamily: 'Inter',
     scaffoldBackgroundColor: Colors.transparent,
+    canvasColor: Pal.sheet,
+    dividerColor: Pal.line,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: const Color(0x10FFFFFF),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: _GlassTransitions(),
-      TargetPlatform.iOS: _GlassTransitions(),
+      TargetPlatform.android: _SlideTransitions(),
+      TargetPlatform.iOS: _SlideTransitions(),
     }),
   );
 }
 
-/// Тёмный градиент с мягкими цветными «пятнами». Рисуется один раз и кэшируется.
+/// Фон: почти чёрный с мягким светом сверху. Рисуется один раз.
 class AppBackground extends StatelessWidget {
-  const AppBackground({super.key, required this.child});
+  const AppBackground({super.key, required this.child, this.tint});
   final Widget child;
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BgPainter()))),
+        Positioned.fill(
+          child: RepaintBoundary(child: CustomPaint(painter: _BgPainter(tint ?? const Color(0xFF2A4A78)))),
+        ),
         child,
       ],
     );
@@ -129,38 +246,36 @@ class AppBackground extends StatelessWidget {
 }
 
 class _BgPainter extends CustomPainter {
-  const _BgPainter();
+  const _BgPainter(this.tint);
+  final Color tint;
 
   @override
   void paint(Canvas c, Size s) {
     final rect = Offset.zero & s;
+    c.drawRect(rect, Paint()..color = Pal.bg);
     c.drawRect(
       rect,
       Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFF070A1C), Color(0xFF120B33), Color(0xFF071A33)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        ..shader = RadialGradient(
+          center: const Alignment(-0.6, -1.15),
+          radius: 1.25,
+          colors: [tint.withAlpha(150), tint.withAlpha(40), tint.withAlpha(0)],
+          stops: const [0, 0.45, 1],
         ).createShader(rect),
     );
-    void orb(double x, double y, double r, Color color) {
-      c.drawCircle(
-        Offset(s.width * x, s.height * y),
-        s.width * r,
-        Paint()
-          ..color = color
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 80),
-      );
-    }
-
-    orb(0.1, 0.08, 0.45, const Color(0x667C3AED));
-    orb(0.95, 0.3, 0.5, const Color(0x552563EB));
-    orb(0.15, 0.78, 0.45, const Color(0x4406B6D4));
-    orb(0.85, 0.95, 0.35, const Color(0x44DB2777));
+    c.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(1.1, -0.55),
+          radius: 0.9,
+          colors: [tint.withAlpha(70), tint.withAlpha(0)],
+        ).createShader(rect),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BgPainter old) => old.tint != tint;
 }
 
 // ---------- Общие функции ----------
@@ -169,12 +284,23 @@ void snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(text),
+      content: Text(text, style: const TextStyle(color: Pal.text, fontWeight: FontWeight.w500)),
+      backgroundColor: Pal.surface3,
       behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       duration: const Duration(seconds: 2),
     ));
 }
+
+InputDecoration fieldDecoration(String hint) => InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Pal.faint),
+      filled: true,
+      fillColor: Pal.surface2,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+    );
 
 /// Спросить текст у пользователя.
 Future<String?> askText(BuildContext context, String title, String hint) async {
@@ -184,11 +310,11 @@ Future<String?> askText(BuildContext context, String title, String hint) async {
     builder: (c) => AlertDialog(
       backgroundColor: Pal.sheet,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: Text(title),
+      title: Text(title, style: T.headline),
       content: TextField(
         controller: ctrl,
         autofocus: true,
-        decoration: InputDecoration(hintText: hint),
+        decoration: fieldDecoration(hint),
         onSubmitted: (v) => Navigator.pop(c, v.trim()),
       ),
       actions: [
@@ -245,29 +371,30 @@ class _PressableState extends State<Pressable> {
             },
       child: AnimatedScale(
         scale: _down ? widget.scale : 1,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOut,
+        duration: Duration(milliseconds: _down ? 90 : 260),
+        curve: _down ? Curves.easeOut : Curves.easeOutBack,
         child: widget.child,
       ),
     );
   }
 }
 
-// ---------- Стекло ----------
+// ---------- Карточки ----------
 
+/// Карточка (сплошная, как в банковских приложениях).
 class Glass extends StatelessWidget {
   const Glass({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.radius = 24,
+    this.radius = 22,
     this.colors,
     this.tint,
   });
   final Widget child;
   final EdgeInsets padding;
   final double radius;
-  final List<Color>? colors; // цветное стекло
+  final List<Color>? colors;
   final Color? tint;
 
   @override
@@ -278,24 +405,17 @@ class Glass extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        gradient: LinearGradient(
-          colors: cs != null
-              ? [cs.first.withAlpha(230), cs.last.withAlpha(200)]
-              : t != null
-                  ? [t.withAlpha(110), t.withAlpha(50)]
-                  : const [Color(0x24FFFFFF), Color(0x0DFFFFFF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: const Color(0x2EFFFFFF)),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 8))],
+        color: cs != null ? null : (t != null ? Color.alphaBlend(t.withAlpha(34), Pal.surface) : Pal.surface),
+        gradient: cs == null
+            ? null
+            : LinearGradient(colors: [cs.first, Color.lerp(cs.first, cs.last, 0.55)!], begin: Alignment.bottomLeft, end: Alignment.topRight),
+        border: Border.all(color: t != null ? t.withAlpha(60) : Pal.line, width: 0.7),
       ),
       child: child,
     );
   }
 }
 
-/// Карточка (стекло). Если есть onTap — нажимается с пружинкой.
 class Box extends StatelessWidget {
   const Box({super.key, required this.child, this.onTap, this.onLongPress, this.padding = const EdgeInsets.all(16), this.color});
   final Widget child;
@@ -306,13 +426,168 @@ class Box extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glass = Glass(padding: padding, tint: color, child: child);
-    if (onTap == null && onLongPress == null) return glass;
-    return Pressable(onTap: onTap, onLongPress: onLongPress, scale: 0.97, child: glass);
+    final card = Glass(padding: padding, tint: color, child: child);
+    if (onTap == null && onLongPress == null) return card;
+    return Pressable(onTap: onTap, onLongPress: onLongPress, scale: 0.98, child: card);
   }
 }
 
-/// Большая цветная плитка.
+/// Круглый значок с иконкой (как у операций в банке).
+class IconBadge extends StatelessWidget {
+  const IconBadge({super.key, this.icon, this.emoji, this.color = Pal.accent, this.size = 42, this.child});
+  final IconData? icon;
+  final String? emoji;
+  final Color color;
+  final double size;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ic = icon ?? emojiIcon(emoji);
+    Widget inner;
+    if (child != null) {
+      inner = child!;
+    } else if (ic != null) {
+      inner = Icon(ic, color: color, size: size * 0.5);
+    } else {
+      inner = Text(emoji ?? '', style: TextStyle(fontSize: size * 0.48));
+    }
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: ic != null || child != null ? color.withAlpha(40) : Pal.surface3,
+        shape: BoxShape.circle,
+      ),
+      child: inner,
+    );
+  }
+}
+
+/// Строка списка (как в настройках iOS / в банке).
+class Cell extends StatelessWidget {
+  const Cell({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon,
+    this.emoji,
+    this.color = Pal.accent,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.onLongPress,
+    this.chevron = true,
+  });
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final String? emoji;
+  final Color color;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool chevron;
+
+  @override
+  Widget build(BuildContext context) {
+    final lead = leading ?? (icon != null || emoji != null ? IconBadge(icon: icon, emoji: emoji, color: color) : null);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap == null
+            ? null
+            : () {
+                Haptics.tap();
+                onTap!();
+              },
+        onLongPress: onLongPress == null
+            ? null
+            : () {
+                Haptics.medium();
+                onLongPress!();
+              },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              if (lead != null) ...[lead, const SizedBox(width: 12)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.body),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle!, maxLines: 3, overflow: TextOverflow.ellipsis, style: T.sub),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+              if (trailing == null && chevron && onTap != null)
+                const Icon(Icons.chevron_right_rounded, color: Pal.faint, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Группа строк в одной карточке, с тонкими разделителями.
+class Group extends StatelessWidget {
+  const Group({super.key, required this.children, this.indent = 68});
+  final List<Widget> children;
+  final double indent;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) items.add(Divider(height: 0.6, thickness: 0.6, indent: indent, color: Pal.line));
+      items.add(children[i]);
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: ColoredBox(color: Pal.surface, child: Column(mainAxisSize: MainAxisSize.min, children: items)),
+    );
+  }
+}
+
+/// Большой заголовок экрана (как в iOS) + стеклянные кнопки справа.
+class LargeHeader extends StatelessWidget {
+  const LargeHeader({super.key, required this.title, this.subtitle, this.actions = const []});
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 0, 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (subtitle != null) Text(subtitle!, style: const TextStyle(color: Pal.muted, fontSize: 15)),
+                Text(title, style: T.large),
+              ],
+            ),
+          ),
+          if (actions.isNotEmpty) GlassLayer(child: Row(children: [for (final a in actions) Padding(padding: const EdgeInsets.only(left: 10), child: a)])),
+        ],
+      ),
+    );
+  }
+}
+
+/// Большая плитка-переход: значок, заголовок, подпись, стрелка.
 class BigTile extends StatelessWidget {
   const BigTile({
     super.key,
@@ -332,61 +607,33 @@ class BigTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       onTap: onTap,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final texts = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
-              const SizedBox(height: 2),
-              Text(subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, color: Color(0xE6FFFFFF))),
-            ],
-          );
-          final small = c.maxHeight < 130;
-          return Glass(
-            colors: colors,
-            padding: small ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10) : const EdgeInsets.all(16),
-            child: small
-                ? Row(children: [
-                    _EmojiBadge(emoji),
-                    const SizedBox(width: 14),
-                    Expanded(child: texts),
-                    const Icon(Icons.chevron_right_rounded, color: Colors.white70),
-                  ])
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [_EmojiBadge(emoji), const Spacer(), texts],
-                  ),
-          );
-        },
+      scale: 0.98,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Pal.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Pal.line, width: 0.7),
+        ),
+        child: Row(
+          children: [
+            IconBadge(emoji: emoji, color: colors.last, size: 46),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.headline),
+                  const SizedBox(height: 2),
+                  Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.sub),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+          ],
+        ),
       ),
-    );
-  }
-}
-
-class _EmojiBadge extends StatelessWidget {
-  const _EmojiBadge(this.emoji);
-  final String emoji;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 46,
-      height: 46,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0x2EFFFFFF),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0x33FFFFFF)),
-      ),
-      child: Text(emoji, style: const TextStyle(fontSize: 24)),
     );
   }
 }
@@ -400,20 +647,18 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      padding: const EdgeInsets.fromLTRB(4, 26, 4, 10),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Expanded(
-            child: Text(text,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Pal.text, letterSpacing: 0.2)),
-          ),
+          Expanded(child: Text(cleanTitle(text), style: T.title.copyWith(fontSize: 20))),
           if (action != null)
             GestureDetector(
               onTap: () {
                 Haptics.select();
                 onAction?.call();
               },
-              child: Text(action!, style: const TextStyle(color: Color(0xFFC4B5FD), fontWeight: FontWeight.w700)),
+              child: Text(action!, style: const TextStyle(color: Pal.accentLight, fontSize: 15, fontWeight: FontWeight.w500)),
             ),
         ],
       ),
@@ -431,18 +676,14 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color ?? Colors.white;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: c.withAlpha(36),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: c.withAlpha(70)),
-      ),
-      child: Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: c.withAlpha(34), borderRadius: BorderRadius.circular(20)),
+      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c)),
     );
   }
 }
 
-/// Круглая кнопка пульта (стекло).
+/// Круглая кнопка пульта — настоящее жидкое стекло.
 class KeyBtn extends StatelessWidget {
   const KeyBtn({
     super.key,
@@ -466,44 +707,107 @@ class KeyBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = fg ?? Colors.white;
     final inner = text != null
-        ? Text(text!, style: TextStyle(fontSize: size * 0.3, fontWeight: FontWeight.w800, color: f))
-        : Icon(icon, color: f, size: size * 0.42);
+        ? Text(text!, style: TextStyle(fontSize: size * 0.28, fontWeight: FontWeight.w600, color: f, letterSpacing: -0.3))
+        : Icon(icon, color: f, size: size * 0.4);
     final c = color;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Pressable(
           onTap: onTap,
-          scale: 0.9,
-          child: Container(
+          scale: 0.88,
+          child: GlassShape(
+            oval: true,
             width: size,
             height: size,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: c != null ? [c, Color.lerp(c, Colors.black, 0.25)!] : const [Color(0x33FFFFFF), Color(0x12FFFFFF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border: Border.all(color: const Color(0x38FFFFFF)),
-              boxShadow: [
-                BoxShadow(color: (c ?? Colors.black).withAlpha(c != null ? 90 : 60), blurRadius: 14, offset: const Offset(0, 6)),
-              ],
-            ),
-            child: inner,
+            tint: c?.withAlpha(150),
+            child: Center(child: inner),
           ),
         ),
         if (label != null) ...[
-          const SizedBox(height: 5),
-          Text(label!, style: const TextStyle(fontSize: 11, color: Pal.muted, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Text(label!, style: const TextStyle(fontSize: 11.5, color: Pal.muted, fontWeight: FontWeight.w500)),
         ],
       ],
     );
   }
 }
 
-/// Широкая кнопка (стекло или цвет).
+/// Плитка управления (как в «Пункте управления» iOS): стекло, иконка, подпись.
+class ControlTile extends StatelessWidget {
+  const ControlTile({super.key, required this.label, required this.onTap, this.icon, this.emoji, this.color, this.height = 76});
+  final String label;
+  final IconData? icon;
+  final String? emoji;
+  final Color? color;
+  final VoidCallback onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final ic = icon ?? emojiIcon(emoji);
+    final c = color;
+    return Pressable(
+      onTap: onTap,
+      scale: 0.94,
+      child: GlassShape(
+        radius: 22,
+        height: height,
+        tint: c?.withAlpha(120),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (ic != null)
+                Icon(ic, color: Colors.white, size: 22)
+              else
+                Text(emoji ?? '', style: const TextStyle(fontSize: 20)),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: -0.2)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Сетка плиток по 2 в ряд. Стекло собирается в слои по 8 штук — так легче для телефона.
+class TileGrid extends StatelessWidget {
+  const TileGrid({super.key, required this.children, this.columns = 2});
+  final List<Widget> children;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i += columns) {
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          children: [
+            for (var j = 0; j < columns; j++) ...[
+              if (j > 0) const SizedBox(width: 10),
+              Expanded(child: i + j < children.length ? children[i + j] : const SizedBox()),
+            ],
+          ],
+        ),
+      ));
+    }
+    final chunks = <Widget>[];
+    const perLayer = 4; // рядов в одном слое
+    for (var i = 0; i < rows.length; i += perLayer) {
+      chunks.add(GlassLayer(child: Column(children: rows.sublist(i, i + perLayer > rows.length ? rows.length : i + perLayer))));
+    }
+    return Column(children: chunks);
+  }
+}
+
+/// Широкая кнопка. С цветом — главная (сплошная), без цвета — стеклянная.
 class WideBtn extends StatelessWidget {
   const WideBtn({super.key, required this.text, required this.onTap, this.icon, this.emoji, this.color});
   final String text;
@@ -514,37 +818,45 @@ class WideBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ic = icon ?? emojiIcon(emoji);
     final c = color;
+    final row = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (ic != null) ...[Icon(ic, color: Colors.white, size: 21), const SizedBox(width: 8)],
+        if (ic == null && emoji != null) ...[Text(emoji!, style: const TextStyle(fontSize: 18)), const SizedBox(width: 8)],
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: -0.2)),
+        ),
+      ],
+    );
+    if (c != null) {
+      return Pressable(
+        onTap: onTap,
+        scale: 0.97,
+        child: Container(
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(17)),
+          child: row,
+        ),
+      );
+    }
     return Pressable(
       onTap: onTap,
-      scale: 0.96,
+      scale: 0.97,
       child: Container(
-        height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
+        height: 54,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            colors: c != null ? [c, Color.lerp(c, Colors.black, 0.2)!] : const [Color(0x2BFFFFFF), Color(0x10FFFFFF)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: const Color(0x30FFFFFF)),
+          color: Pal.surface2,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: Pal.line, width: 0.7),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (emoji != null) Text(emoji!, style: const TextStyle(fontSize: 20)),
-            if (icon != null) Icon(icon, color: Colors.white, size: 22),
-            if (emoji != null || icon != null) const SizedBox(width: 8),
-            Flexible(
-              child: Text(text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white)),
-            ),
-          ],
-        ),
+        child: row,
       ),
     );
   }
@@ -556,7 +868,7 @@ Widget pair(Widget a, Widget b) => Padding(
       child: Row(children: [Expanded(child: a), const SizedBox(width: 10), Expanded(child: b)]),
     );
 
-/// Плашка состояния подключения.
+/// Состояние подключения: точка, текст, «Повторить».
 class StatusBanner extends StatelessWidget {
   const StatusBanner({super.key, required this.status, required this.onRetry});
   final ConnStatus status;
@@ -566,133 +878,135 @@ class StatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     late final Color color;
     late final String title;
-    late final IconData icon;
     switch (status.state) {
       case ConnState.idle:
         color = Pal.muted;
         title = 'Не подключено';
-        icon = Icons.link_off_rounded;
       case ConnState.connecting:
-        color = Pal.blue;
+        color = Pal.accentLight;
         title = 'Подключаюсь…';
-        icon = Icons.sync_rounded;
       case ConnState.waitingApproval:
         color = Pal.orange;
-        title = 'Подтверди на телевизоре';
-        icon = Icons.touch_app_rounded;
+        title = 'Подтвердите на телевизоре';
       case ConnState.needCode:
         color = Pal.orange;
         title = 'Нужен код с экрана';
-        icon = Icons.pin_rounded;
       case ConnState.connected:
         color = Pal.green;
         title = 'Подключено';
-        icon = Icons.check_circle_rounded;
       case ConnState.error:
         color = Pal.red;
-        title = 'Не получилось';
-        icon = Icons.error_outline_rounded;
+        title = 'Не получилось подключиться';
     }
+    final msg = cleanTitle(status.message);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          colors: [color.withAlpha(55), color.withAlpha(18)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: color.withAlpha(110)),
+        color: Pal.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: status.state == ConnState.error ? Pal.red.withAlpha(90) : Pal.line, width: 0.7),
       ),
       child: Row(
         children: [
           if (status.state == ConnState.connecting)
-            SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: color))
+            SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: color))
           else
-            Icon(icon, color: color, size: 26),
+            Container(width: 10, height: 10, margin: const EdgeInsets.all(2), decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: color)),
-                if (status.message.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(status.message, style: const TextStyle(color: Pal.text, fontSize: 13.5)),
+                Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.text)),
+                if (msg.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(msg, style: T.sub),
                 ],
               ],
             ),
           ),
           if (status.state == ConnState.error || status.state == ConnState.idle)
-            FilledButton.tonal(onPressed: onRetry, child: const Text('Повторить')),
+            TextButton(onPressed: onRetry, child: const Text('Повторить')),
         ],
       ),
     );
   }
 }
 
-/// Стеклянное нижнее меню.
-class GlassNavBar extends StatelessWidget {
-  const GlassNavBar({super.key, required this.index, required this.onTap, required this.items});
-  final int index;
-  final ValueChanged<int> onTap;
-  final List<(IconData, String)> items;
+// ---------- Устройства: цвет и значок ----------
+
+Color deviceTint(Device d) {
+  if (d.isProjector) return Pal.accent;
+  switch (d.type) {
+    case DeviceType.samsung:
+      return Pal.indigo;
+    case DeviceType.lg:
+      return Pal.pink;
+    case DeviceType.xiaomi:
+      return Pal.orange;
+    case DeviceType.androidTv:
+      return Pal.green;
+    case DeviceType.ir:
+      return Pal.red;
+    case DeviceType.bt:
+      return Pal.cyan;
+    case DeviceType.phone:
+      return Pal.green;
+    default:
+      return Pal.accent;
+  }
+}
+
+/// Значок устройства (проектор рисуем сами — в стандартных иконках его нет).
+class DeviceIcon extends StatelessWidget {
+  const DeviceIcon({super.key, required this.device, this.size = 22, this.color = Colors.white});
+  final Device device;
+  final double size;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final saver = Storage.instance.saver;
-    final bar = Container(
-      height: 68,
-      decoration: BoxDecoration(
-        color: saver ? const Color(0xF0141832) : const Color(0x99141832),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0x2EFFFFFF)),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  Haptics.select();
-                  onTap(i);
-                },
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutBack,
-                      padding: EdgeInsets.symmetric(horizontal: i == index ? 16 : 0, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: i == index ? const Color(0x338B5CF6) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(items[i].$1, color: i == index ? Colors.white : Pal.muted, size: 24),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(items[i].$2,
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: i == index ? FontWeight.w800 : FontWeight.w500,
-                            color: i == index ? Colors.white : Pal.muted)),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: saver
-            ? bar
-            : BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: bar),
-      ),
-    );
+    final d = device;
+    if (d.isProjector) return SizedBox(width: size, height: size, child: CustomPaint(painter: ProjectorGlyph(color)));
+    IconData ic;
+    switch (d.type) {
+      case DeviceType.phone:
+        ic = Icons.smartphone_rounded;
+      case DeviceType.bt:
+        ic = Icons.bluetooth_rounded;
+      case DeviceType.ir:
+        ic = Icons.settings_remote_rounded;
+      case DeviceType.androidTv:
+        ic = Icons.connected_tv_rounded;
+      default:
+        ic = Icons.tv_rounded;
+    }
+    return Icon(ic, size: size, color: color);
   }
+}
+
+class ProjectorGlyph extends CustomPainter {
+  const ProjectorGlyph(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width;
+    final h = s.height;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.085
+      ..strokeCap = StrokeCap.round;
+    final body = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.08, h * 0.30, w * 0.84, h * 0.42), Radius.circular(w * 0.12));
+    c.drawRRect(body, p);
+    c.drawCircle(Offset(w * 0.34, h * 0.51), w * 0.11, p);
+    c.drawLine(Offset(w * 0.58, h * 0.45), Offset(w * 0.76, h * 0.45), p);
+    c.drawLine(Offset(w * 0.22, h * 0.72), Offset(w * 0.22, h * 0.80), p);
+    c.drawLine(Offset(w * 0.78, h * 0.72), Offset(w * 0.78, h * 0.80), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant ProjectorGlyph old) => old.color != color;
 }

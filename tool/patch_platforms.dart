@@ -48,6 +48,14 @@ void _patchAndroid() {
     s = s.replaceFirst('<application', '<application\n        android:usesCleartextTraffic="true"');
   }
   s = s.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Пульт"');
+  // Настоящее «жидкое стекло»: Impeller + Flutter GPU.
+  if (!s.contains('EnableFlutterGPU')) {
+    s = s.replaceFirst(
+        '</application>',
+        '    <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="true" />\n'
+            '        <meta-data android:name="io.flutter.embedding.android.EnableFlutterGPU" android:value="true" />\n'
+            '    </application>');
+  }
   f.writeAsStringSync(s);
   _replaceMainActivity();
   stdout.writeln('Android: OK');

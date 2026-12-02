@@ -9,6 +9,7 @@ import 'ui/kit.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Storage.instance.init();
+  GlassConfig.warmUp();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     systemNavigationBarColor: Pal.bg,

@@ -150,6 +150,10 @@ class Storage {
   bool get saver => _prefs.getBool('saver') ?? false;
   set saver(bool v) => _prefs.setBool('saver', v);
 
+  /// 0 — живое стекло, 1 — простое, 2 — без стекла.
+  int get glassMode => _prefs.getInt('glass') ?? 0;
+  set glassMode(int v) => _prefs.setInt('glass', v);
+
   bool get introSeen => _prefs.getBool('intro') ?? false;
   set introSeen(bool v) => _prefs.setBool('intro', v);
 

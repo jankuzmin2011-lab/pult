@@ -1,7 +1,7 @@
 name: home_remote
-description: Пульт для телевизоров и проекторов (Android TV / Xiaomi, Samsung, LG, PJLink).
+description: Пульт для телевизоров и проекторов (Android TV / Xiaomi, Samsung, LG, Epson, PJLink).
 publish_to: 'none'
-version: 5.0.0+5
+version: 6.0.0+6
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -15,8 +15,31 @@ dependencies:
   image_picker: ^1.1.2
   audioplayers: ^6.1.0
   video_player: ^2.9.2
+  # Настоящее «жидкое стекло» (преломление, блики) — как в iOS.
+  liquid_glass_renderer:
+    git:
+      url: https://github.com/whynotmake-it/flutter_liquid_glass.git
+      path: packages/liquid_glass_renderer
+      ref: liquid_glass_renderer-v1.0.0-dev.3
 
 flutter:
   uses-material-design: true
   assets:
     - assets/irdb.json
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: InterDisplay
+      fonts:
+        - asset: assets/fonts/InterDisplay-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/InterDisplay-Bold.ttf
+          weight: 700
