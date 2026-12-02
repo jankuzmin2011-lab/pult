@@ -82,7 +82,7 @@ class _BtSetupScreenState extends State<BtSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('🔵 Bluetooth-пульт')),
+      appBar: AppBar(title: const Text('Bluetooth-пульт', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [

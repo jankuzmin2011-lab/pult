@@ -35,9 +35,9 @@ class FunPanel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
       children: [
         SizedBox(
-          height: 120,
+          height: 78,
           child: BigTile(
-            emoji: '🖼️🔊',
+            emoji: '🖼️',
             title: 'Картинки и звуки на экран',
             subtitle: 'Фото, надписи, «Нет сигнала», «разбитый экран», сирена и другое',
             colors: Pal.gFun,
@@ -53,12 +53,12 @@ class FunPanel extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Box(
-                color: const Color(0xFF3A1D5C),
+                color: Pal.accent,
                 child: Row(
                   children: [
-                    const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                    const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2)),
                     const SizedBox(width: 12),
-                    Expanded(child: Text('Работает: $running', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    Expanded(child: Text('Работает: $running', style: T.headline)),
                     FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: Pal.red),
                       onPressed: runner.stop,
@@ -72,11 +72,9 @@ class FunPanel extends StatelessWidget {
         ),
         if (extras.isNotEmpty) ...[
           const SectionTitle('Особые функции этого устройства'),
-          for (final a in extras)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: WideBtn(text: a.title, emoji: a.emoji, onTap: () => _extra(context, a)),
-            ),
+          Group(children: [
+            for (final a in extras) Cell(emoji: a.emoji, title: a.title, onTap: () => _extra(context, a)),
+          ]),
         ],
         if (tricks.isNotEmpty) ...[
           const SectionTitle('Приколы с пультом'),
@@ -86,18 +84,18 @@ class FunPanel extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.25,
+            childAspectRatio: 1.2,
             children: [
               for (final t in tricks)
                 Box(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   onTap: () => runner.start(t),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(t.emoji, style: const TextStyle(fontSize: 28)),
-                      const SizedBox(height: 4),
-                      Text(t.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text(t.emoji, style: const TextStyle(fontSize: 26)),
+                      const SizedBox(height: 6),
+                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                       const SizedBox(height: 2),
                       Expanded(
                         child: Text(t.about,
@@ -111,7 +109,7 @@ class FunPanel extends StatelessWidget {
           ),
         ],
         if (driver.supported.contains(RKey.power) || driver.supported.contains(RKey.powerOff)) ...[
-          const SectionTitle('😴 Таймер сна'),
+          const SectionTitle('Таймер сна'),
           ValueListenableBuilder<DateTime?>(
             valueListenable: runner.sleepAt,
             builder: (context, at, _) {
@@ -134,13 +132,14 @@ class FunPanel extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   for (final m in const [1, 5, 15, 30, 60, 90])
-                    ActionChip(
-                      label: Text('$m мин'),
-                      backgroundColor: Pal.card2,
-                      onPressed: () {
-                        tap();
-                        runner.setSleep(m);
-                      },
+                    Pressable(
+                      onTap: () => runner.setSleep(m),
+                      scale: 0.92,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: Pal.line)),
+                        child: Text('$m мин', style: const TextStyle(fontWeight: FontWeight.w500)),
+                      ),
                     ),
                 ],
               );
@@ -149,8 +148,8 @@ class FunPanel extends StatelessWidget {
         ],
         const SizedBox(height: 14),
         const Text(
-          'Шути по-доброму 🙂 Прикол «Призрак» работает, пока открыт этот экран.',
-          style: TextStyle(color: Pal.muted, fontSize: 12.5),
+          'Шутите по-доброму. Прикол «Призрак» работает, пока открыт этот экран.',
+          style: T.caption,
         ),
       ],
     );

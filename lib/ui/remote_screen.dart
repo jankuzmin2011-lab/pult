@@ -20,7 +20,8 @@ class RemoteScreen extends StatefulWidget {
 }
 
 class _RemoteScreenState extends State<RemoteScreen> {
-  late final RemoteDriver _driver = createDriver(widget.device);
+  late final RemoteDriver _driver = DriverPool.acquire(widget.device);
+  int _tab = 0;
   late final FunRunner _runner = FunRunner(_driver)
     ..onStart = (t) => Storage.instance.log(t.emoji, '${t.title} • ${widget.device.name}');
   final _codeCtrl = TextEditingController();
@@ -33,13 +34,15 @@ class _RemoteScreenState extends State<RemoteScreen> {
     super.initState();
     Storage.instance.lastDeviceId = widget.device.id;
     _driver.status.addListener(_onStatus);
-    _driver.connect();
+    _prev = _driver.st;
+    if (_driver.st != ConnState.connected) _driver.connect();
   }
 
   void _onStatus() {
     final s = _driver.status.value.state;
     if (s == _prev) return;
     _prev = s;
+    if (mounted) setState(() {});
     if (s == ConnState.connected) {
       Haptics.success();
       Storage.instance.log('🔗', 'Подключено: ${widget.device.name}');
@@ -54,7 +57,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
   void dispose() {
     _driver.status.removeListener(_onStatus);
     _runner.dispose();
-    _driver.dispose();
+    DriverPool.release(widget.device);
     _codeCtrl.dispose();
     super.dispose();
   }
@@ -69,7 +72,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
 
   Future<void> _askPassword() async {
     final pwd = await askText(context, 'Пароль проектора',
-        'Он в меню проектора: Сеть → пароль (часто admin)');
+        'Из меню проектора «Сеть» (Пароль монитора / PJLink)');
     if (pwd == null) return;
     widget.device.extra['password'] = pwd;
     await Storage.instance.save();
@@ -77,6 +80,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
   }
 
   void _reconnect() {
+    Haptics.tap();
     _driver.setState(ConnState.idle);
     _driver.connect();
   }
@@ -99,27 +103,88 @@ class _RemoteScreenState extends State<RemoteScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Код с экрана телевизора', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const Text('Код с экрана телевизора', style: T.headline),
             const SizedBox(height: 12),
             TextField(
               controller: _codeCtrl,
               autofocus: true,
               maxLength: 6,
               textCapitalization: TextCapitalization.characters,
-              style: const TextStyle(fontSize: 30, letterSpacing: 10, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 30, letterSpacing: 10, fontWeight: FontWeight.w700),
               textAlign: TextAlign.center,
-              decoration: const InputDecoration(counterText: ''),
+              decoration: fieldDecoration('').copyWith(counterText: ''),
               onSubmitted: (_) => _submitCode(),
             ),
             const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _sendingCode ? null : _submitCode,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: const Text('Подключить', style: TextStyle(fontSize: 16)),
-            ),
+            WideBtn(text: _sendingCode ? 'Подключаю…' : 'Подключить', color: Pal.accent, onTap: _sendingCode ? () {} : _submitCode),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _header(ConnStatus s) {
+    final d = widget.device;
+    late final Color dot;
+    late final String text;
+    switch (s.state) {
+      case ConnState.connected:
+        dot = Pal.green;
+        text = 'Подключено · ${_driver.via}';
+      case ConnState.connecting:
+        dot = Pal.accentLight;
+        text = 'Подключаюсь…';
+      case ConnState.error:
+        dot = Pal.red;
+        text = 'Нет связи';
+      case ConnState.waitingApproval:
+      case ConnState.needCode:
+        dot = Pal.orange;
+        text = 'Ждёт подтверждения';
+      case ConnState.idle:
+        dot = Pal.muted;
+        text = 'Не подключено';
+    }
+    return GlassLayer(
+      child: Row(
+        children: [
+          GlassIconButton(icon: Icons.arrow_back_ios_new_rounded, size: 44, onTap: () => Navigator.maybePop(context)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              children: [
+                Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.headline),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.caption)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          GlassIconButton(icon: Icons.refresh_rounded, size: 44, onTap: _reconnect),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusArea(ConnStatus s) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatusBanner(status: s, onRetry: _reconnect),
+        if (s.state == ConnState.error && _driver.needsPassword)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: WideBtn(text: 'Ввести пароль', icon: Icons.key_rounded, color: Pal.orange, onTap: _askPassword),
+          ),
+        if (s.state == ConnState.needCode) _codeCard(),
+      ],
     );
   }
 
@@ -127,75 +192,76 @@ class _RemoteScreenState extends State<RemoteScreen> {
   Widget build(BuildContext context) {
     final d = widget.device;
     final drv = _driver;
-    if (drv is PhoneDriver) {
-      return Scaffold(
-        appBar: AppBar(
-          title: Text('📱 ${d.name}', overflow: TextOverflow.ellipsis),
-          actions: [IconButton(onPressed: _reconnect, icon: const Icon(Icons.refresh))],
-        ),
-        body: ValueListenableBuilder<ConnStatus>(
+    Widget status() => ValueListenableBuilder<ConnStatus>(
           valueListenable: drv.status,
-          builder: (context, s, _) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+          builder: (context, s, _) => _statusArea(s),
+        );
+    return Scaffold(
+      body: AppBackground(
+        tint: Color.lerp(deviceTint(d), Colors.black, 0.35),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
             children: [
-              StatusBanner(status: s, onRetry: _reconnect),
-              PhonePad(driver: drv),
-            ],
-          ),
-        ),
-      );
-    }
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text('${d.emoji} ${d.name}', overflow: TextOverflow.ellipsis),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Chip(
-                label: Text(d.via, style: const TextStyle(fontSize: 12)),
-                backgroundColor: Pal.card2,
-                side: BorderSide.none,
-                visualDensity: VisualDensity.compact,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                child: ValueListenableBuilder<ConnStatus>(
+                  valueListenable: drv.status,
+                  builder: (context, s, _) => _header(s),
+                ),
               ),
-            ),
-            IconButton(tooltip: 'Переподключиться', onPressed: _reconnect, icon: const Icon(Icons.refresh)),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: '🎮 Пульт'),
-              Tab(text: '😂 Приколы'),
-            ],
-          ),
-        ),
-        body: ValueListenableBuilder<ConnStatus>(
-          valueListenable: _driver.status,
-          builder: (context, s, _) => TabBarView(
-            children: [
-              ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
-                children: [
-                  StatusBanner(status: s, onRetry: _reconnect),
-                  if (s.state == ConnState.error && _driver.needsPassword)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: WideBtn(text: 'Ввести пароль', emoji: '🔑', color: Pal.orange, onTap: _askPassword),
+              if (drv is! PhoneDriver)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: GlassLayer(
+                    child: GlassSegmented(
+                      labels: const ['Пульт', 'Приколы'],
+                      index: _tab,
+                      onChanged: (i) => setState(() => _tab = i),
                     ),
-                  if (s.state == ConnState.needCode) _codeCard(),
-                  const SizedBox(height: 14),
-                  if (d.isProjector)
-                    ProjectorPad(driver: _driver, press: _press)
-                  else
-                    TvPad(driver: _driver, press: _press),
-                  AllButtons(driver: _driver),
-                ],
+                  ),
+                ),
+              Expanded(
+                child: drv is PhoneDriver
+                    ? ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                        children: [status(), const SizedBox(height: 14), PhonePad(driver: drv)],
+                      )
+                    : IndexedStack(
+                        index: _tab,
+                        children: [
+                          ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                            children: [
+                              status(),
+                              const SizedBox(height: 20),
+                              _Pad(device: d, driver: drv, press: _press, state: drv.st),
+                              AllButtons(driver: drv),
+                            ],
+                          ),
+                          FunPanel(driver: drv, runner: _runner),
+                        ],
+                      ),
               ),
-              FunPanel(driver: _driver, runner: _runner),
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+/// Кнопки пульта перерисовываются только когда меняется состояние связи,
+/// а не на каждое сообщение — так легче для телефона.
+class _Pad extends StatelessWidget {
+  const _Pad({required this.device, required this.driver, required this.press, required this.state});
+  final Device device;
+  final RemoteDriver driver;
+  final KeyPress press;
+  final ConnState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return device.isProjector ? ProjectorPad(driver: driver, press: press) : TvPad(driver: driver, press: press);
   }
 }

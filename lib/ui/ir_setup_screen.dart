@@ -100,7 +100,7 @@ class _IrSetupScreenState extends State<IrSetupScreen> {
     final q = _query.toLowerCase();
     final all = _brands.where((b) => q.isEmpty || b.toLowerCase().contains(q)).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('🔴 ИК-пульт')),
+      appBar: AppBar(title: const Text('ИК-пульт', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
@@ -249,7 +249,7 @@ class _IrTestScreenState extends State<IrTestScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.brand.replaceAll('_', ' '))),
+      appBar: AppBar(title: Text(widget.brand.replaceAll('_', ' '), style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
@@ -371,7 +371,7 @@ class _IrUniversalScreenState extends State<IrUniversalScreen> {
     final total = _codes.length;
     final cur = _i < total ? _codes[_i] : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('🎯 Автоподбор')),
+      appBar: AppBar(title: const Text('Автоподбор', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [

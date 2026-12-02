@@ -1,4 +1,5 @@
-// Главная (как в банке), «Устройства» и «Ещё».
+// Главная (как в банке: карточки устройств, быстрые действия, история),
+// «Устройства» и «Ещё».
 import 'dart:math';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -12,30 +13,9 @@ import '../screen/sounds.dart';
 import '../util/scanner.dart';
 import 'add_wifi_screen.dart';
 import 'drivers_factory.dart';
+import 'epson_screen.dart';
 import 'kit.dart';
 import 'remote_screen.dart';
-
-List<Color> deviceColors(Device d) {
-  if (d.isProjector) return const [Color(0xFF1E3A8A), Color(0xFF2563EB)];
-  switch (d.type) {
-    case DeviceType.samsung:
-      return const [Color(0xFF0F172A), Color(0xFF1D4ED8)];
-    case DeviceType.lg:
-      return const [Color(0xFF9D174D), Color(0xFFDB2777)];
-    case DeviceType.xiaomi:
-      return const [Color(0xFFC2410C), Color(0xFFF97316)];
-    case DeviceType.androidTv:
-      return const [Color(0xFF065F46), Color(0xFF10B981)];
-    case DeviceType.ir:
-      return Pal.gIr;
-    case DeviceType.bt:
-      return Pal.gBt;
-    case DeviceType.phone:
-      return Pal.gPhone;
-    default:
-      return Pal.gWifi;
-  }
-}
 
 /// Открыть пульт устройства.
 Future<void> openDevice(BuildContext context, Device d) async {
@@ -53,86 +33,32 @@ Future<void> connectFlow(BuildContext context) async {
   if (context.mounted) await openDevice(context, d);
 }
 
-/// Карточка устройства в стиле банковской карты.
-class DeviceCard extends StatelessWidget {
-  const DeviceCard({super.key, required this.device, this.onTap, this.onMenu});
-  final Device device;
-  final VoidCallback? onTap;
-  final VoidCallback? onMenu;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = device;
-    return Pressable(
-      onTap: onTap,
-      onLongPress: onMenu,
-      scale: 0.97,
-      child: Glass(
-        colors: deviceColors(d),
-        radius: 28,
-        padding: const EdgeInsets.all(18),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -10,
-              bottom: -26,
-              child: Text(d.emoji, style: const TextStyle(fontSize: 96, color: Color(0x33FFFFFF))),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Pill(d.via, color: Colors.white),
-                    const Spacer(),
-                    if (onMenu != null)
-                      GestureDetector(
-                        onTap: onMenu,
-                        child: const Icon(Icons.more_horiz_rounded, color: Colors.white70),
-                      ),
-                  ],
-                ),
-                const Spacer(),
-                Text(d.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white)),
-                const SizedBox(height: 4),
-                Text(d.ip.isEmpty ? d.type.title : '${d.type.title}  •  ${d.ip}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xDDFFFFFF))),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-Future<void> deviceMenu(BuildContext context, Device d, VoidCallback changed) async {
+Future<void> deviceMenu(BuildContext context, Device d) async {
   final action = await showModalBottomSheet<String>(
     context: context,
     backgroundColor: Pal.sheet,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (c) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: Pal.line, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 12),
-          Text('${d.emoji} ${d.name}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          ListTile(leading: const Icon(Icons.open_in_new_rounded), title: const Text('Открыть пульт'), onTap: () => Navigator.pop(c, 'open')),
-          ListTile(leading: const Icon(Icons.edit_rounded), title: const Text('Переименовать'), onTap: () => Navigator.pop(c, 'rename')),
-          ListTile(
-            leading: const Icon(Icons.delete_outline_rounded, color: Pal.red),
-            title: const Text('Удалить', style: TextStyle(color: Pal.red)),
-            onTap: () => Navigator.pop(c, 'delete'),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(3))),
+            ),
+            const SizedBox(height: 14),
+            Text(d.name, textAlign: TextAlign.center, style: T.headline),
+            Text('${d.type.title} · ${d.via}', textAlign: TextAlign.center, style: T.sub),
+            const SizedBox(height: 14),
+            Group(children: [
+              Cell(icon: Icons.open_in_new_rounded, title: 'Открыть пульт', onTap: () => Navigator.pop(c, 'open')),
+              Cell(icon: Icons.edit_rounded, color: Pal.orange, title: 'Переименовать', onTap: () => Navigator.pop(c, 'rename')),
+              Cell(icon: Icons.delete_outline_rounded, color: Pal.red, title: 'Удалить', onTap: () => Navigator.pop(c, 'delete')),
+            ]),
+          ],
+        ),
       ),
     ),
   );
@@ -145,10 +71,36 @@ Future<void> deviceMenu(BuildContext context, Device d, VoidCallback changed) as
     d.name = name;
     await Storage.instance.save();
   } else if (action == 'delete') {
+    DriverPool.drop(d);
     await Storage.instance.remove(d);
     Haptics.medium();
   }
-  changed();
+}
+
+/// Значок устройства в цветном круге.
+Widget deviceBadge(Device d, {double size = 42}) => IconBadge(
+      color: deviceTint(d),
+      size: size,
+      child: DeviceIcon(device: d, size: size * 0.5, color: Color.lerp(deviceTint(d), Colors.white, 0.25)!),
+    );
+
+/// Слушает изменения списка устройств.
+mixin _DevicesListener<W extends StatefulWidget> on State<W> {
+  @override
+  void initState() {
+    super.initState();
+    Storage.instance.rev.addListener(_changed);
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    Storage.instance.rev.removeListener(_changed);
+    super.dispose();
+  }
 }
 
 // =================== Главная ===================
@@ -161,27 +113,27 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
   final AudioPlayer _audio = AudioPlayer();
   final Random _rnd = Random();
-  final PageController _cards = PageController(viewportFraction: 0.88);
+  final PageController _cards = PageController(viewportFraction: 0.92);
+  int _page = 0;
 
-  List<Device> get _devices => Storage.instance.devices;
+  List<Device> get _devices {
+    final list = [...Storage.instance.devices];
+    final last = Storage.instance.lastDeviceId;
+    list.sort((a, b) => (a.id == last ? 0 : 1).compareTo(b.id == last ? 0 : 1));
+    return list;
+  }
 
   @override
   void initState() {
     super.initState();
-    Storage.instance.rev.addListener(_changed);
     NetScan.instance.scan();
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    Storage.instance.rev.removeListener(_changed);
     _audio.dispose();
     _cards.dispose();
     super.dispose();
@@ -208,109 +160,80 @@ class _HomePageState extends State<HomePage> {
     await Storage.instance.add(d);
     Storage.instance.log('➕', 'Добавлено: ${d.name}');
     Haptics.success();
-    if (!mounted) return;
-    setState(() {});
-    await openDevice(context, d);
-    if (mounted) setState(() {});
+    if (mounted) await openDevice(context, d);
   }
 
-  Widget _action(String emoji, String label, VoidCallback onTap, {List<Color>? colors}) {
-    return Pressable(
-      onTap: onTap,
-      scale: 0.9,
-      child: Column(
-        children: [
-          Glass(
-            radius: 22,
-            colors: colors,
-            padding: EdgeInsets.zero,
-            child: SizedBox(width: 60, height: 60, child: Center(child: Text(emoji, style: const TextStyle(fontSize: 26)))),
-          ),
-          const SizedBox(height: 6),
-          Text(label, style: const TextStyle(fontSize: 11.5, color: Pal.muted, fontWeight: FontWeight.w600)),
-        ],
+  Widget _shortcut(IconData icon, String label, Color color, VoidCallback onTap) {
+    return Expanded(
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.9,
+        child: Column(
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(color: Pal.surface, shape: BoxShape.circle, border: Border.all(color: Pal.line, width: 0.7)),
+              child: Icon(icon, color: color, size: 25),
+            ),
+            const SizedBox(height: 7),
+            Text(label, style: const TextStyle(fontSize: 12.5, color: Pal.text, fontWeight: FontWeight.w500)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _cardsCarousel() {
-    if (_devices.isEmpty) {
-      return SizedBox(
-        height: 190,
-        child: Pressable(
-          onTap: () async {
-            await connectFlow(context);
-            if (mounted) setState(() {});
-          },
-          scale: 0.97,
-          child: Glass(
-            colors: Pal.gWifi,
-            radius: 28,
-            padding: const EdgeInsets.all(20),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('✨', style: TextStyle(fontSize: 34)),
-                Spacer(),
-                Text('Подключи первое устройство',
-                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white)),
-                SizedBox(height: 4),
-                Text('Телевизор, проектор или телефон друга — в одно касание',
-                    style: TextStyle(color: Color(0xDDFFFFFF))),
-              ],
+    final list = _devices;
+    if (list.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _EmptyHero(onConnect: () => connectFlow(context)),
+      );
+    }
+    return Column(
+      children: [
+        SizedBox(
+          height: 236,
+          child: PageView.builder(
+            controller: _cards,
+            itemCount: list.length,
+            onPageChanged: (i) {
+              Haptics.select();
+              setState(() => _page = i);
+            },
+            itemBuilder: (context, i) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: HeroCard(
+                key: ValueKey(list[i].id),
+                device: list[i],
+                onOpen: () => openDevice(context, list[i]),
+                onMenu: () => deviceMenu(context, list[i]),
+              ),
             ),
           ),
         ),
-      );
-    }
-    return SizedBox(
-      height: 190,
-      child: PageView.builder(
-        controller: _cards,
-        padEnds: false,
-        itemCount: _devices.length + 1,
-        onPageChanged: (_) => Haptics.select(),
-        itemBuilder: (context, i) {
-          if (i == _devices.length) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Pressable(
-                onTap: () async {
-                  await connectFlow(context);
-                  if (mounted) setState(() {});
-                },
-                child: const Glass(
-                  radius: 28,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.add_circle_outline_rounded, size: 44, color: Colors.white),
-                        SizedBox(height: 8),
-                        Text('Подключить ещё', style: TextStyle(fontWeight: FontWeight.w800)),
-                      ],
-                    ),
+        if (list.length > 1) ...[
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < list.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == _page ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i == _page ? Pal.text : Pal.faint,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
-              ),
-            );
-          }
-          final d = _devices[i];
-          return Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: DeviceCard(
-              device: d,
-              onTap: () async {
-                await openDevice(context, d);
-                if (mounted) setState(() {});
-              },
-              onMenu: () => deviceMenu(context, d, () {
-                if (mounted) setState(() {});
-              }),
-            ),
-          );
-        },
-      ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -319,7 +242,7 @@ class _HomePageState extends State<HomePage> {
     return ValueListenableBuilder<List<FoundDevice>>(
       valueListenable: net.found,
       builder: (context, found, _) {
-        final fresh = found.where((f) => !_devices.any((d) => d.ip == f.ip)).toList();
+        final fresh = found.where((f) => !Storage.instance.devices.any((d) => d.ip == f.ip)).toList();
         return ValueListenableBuilder<double?>(
           valueListenable: net.progress,
           builder: (context, p, _) {
@@ -327,36 +250,32 @@ class _HomePageState extends State<HomePage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SectionTitle(p != null ? '✨ Ищу рядом… ${(p * 100).round()}%' : '✨ Найдено рядом'),
-                if (p != null && fresh.isEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(value: p, minHeight: 6),
-                  ),
-                for (final f in fresh)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Box(
-                      onTap: () => _quickAdd(f),
-                      child: Row(
-                        children: [
-                          Text(f.type.isWifiProjector ? '📽️' : (f.type == DeviceType.phone ? '📱' : '📺'),
-                              style: const TextStyle(fontSize: 28)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(f.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
-                                Text(f.ip, style: const TextStyle(color: Pal.muted, fontSize: 12)),
-                              ],
-                            ),
-                          ),
-                          const Pill('Подключить', color: Pal.green),
-                        ],
+                SectionTitle('Рядом', action: p == null ? 'Обновить' : null, onAction: () => net.scan(force: true)),
+                Group(children: [
+                  if (p != null)
+                    Cell(
+                      leading: const SizedBox(
+                        width: 42,
+                        height: 42,
+                        child: Padding(padding: EdgeInsets.all(11), child: CircularProgressIndicator(strokeWidth: 2.2)),
                       ),
+                      title: 'Ищу технику рядом…',
+                      subtitle: '${(p * 100).round()}%',
+                      chevron: false,
                     ),
-                  ),
+                  for (final f in fresh)
+                    Cell(
+                      leading: deviceBadge(Device(id: '', name: f.name, ip: f.ip, type: f.type)),
+                      title: f.name,
+                      subtitle: '${f.type.title} · ${f.ip}',
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(20)),
+                        child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                      ),
+                      onTap: () => _quickAdd(f),
+                    ),
+                ]),
               ],
             );
           },
@@ -370,31 +289,27 @@ class _HomePageState extends State<HomePage> {
       valueListenable: Storage.instance.history,
       builder: (context, list, _) {
         if (list.isEmpty) return const SizedBox();
-        String time(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+        String time(DateTime t) {
+          final now = DateTime.now();
+          final hm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+          if (now.year == t.year && now.month == t.month && now.day == t.day) return hm;
+          return '${t.day.toString().padLeft(2, '0')}.${t.month.toString().padLeft(2, '0')}';
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionTitle('🧾 Последние действия', action: 'Очистить', onAction: Storage.instance.clearHistory),
-            Glass(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  for (final h in list.take(7))
-                    ListTile(
-                      dense: true,
-                      leading: Container(
-                        width: 38,
-                        height: 38,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(12)),
-                        child: Text(h.emoji, style: const TextStyle(fontSize: 18)),
-                      ),
-                      title: Text(h.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      trailing: Text(time(h.time), style: const TextStyle(color: Pal.muted)),
-                    ),
-                ],
-              ),
-            ),
+            SectionTitle('История', action: 'Очистить', onAction: Storage.instance.clearHistory),
+            Group(children: [
+              for (final h in list.take(6))
+                Cell(
+                  emoji: h.emoji,
+                  color: Pal.accentLight,
+                  title: cleanTitle(h.text),
+                  trailing: Text(time(h.time), style: T.caption),
+                  chevron: false,
+                ),
+            ]),
           ],
         );
       },
@@ -404,21 +319,29 @@ class _HomePageState extends State<HomePage> {
   Widget _intro() {
     if (Storage.instance.introSeen) return const SizedBox();
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
       child: Glass(
-        tint: Pal.accent,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('👋 Как пользоваться', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 8),
-            const Text('1. Нажми «Подключить» — я сам найду технику рядом.\n'
-                '2. Нажми на карточку устройства — откроется пульт.\n'
-                '3. Вкладка «Приколы» — картинки, звуки и пуки на экран 😄'),
+            const Row(
+              children: [
+                IconBadge(icon: Icons.lightbulb_rounded, color: Pal.yellow, size: 36),
+                SizedBox(width: 12),
+                Expanded(child: Text('Как пользоваться', style: T.headline)),
+              ],
+            ),
             const SizedBox(height: 10),
+            const Text(
+              '1. «Подключить» — Пульт сам найдёт технику рядом.\n'
+              '2. Нажмите на карточку — откроется пульт. Кнопки на карточке работают сразу.\n'
+              '3. Вкладка «Приколы» — картинки, звуки и анимации на экран.',
+              style: TextStyle(color: Pal.muted, height: 1.5),
+            ),
+            const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
-              child: FilledButton(
+              child: TextButton(
                 onPressed: () {
                   Storage.instance.introSeen = true;
                   Haptics.select();
@@ -435,59 +358,44 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final last = Storage.instance.lastDevice;
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
         onRefresh: () => NetScan.instance.scan(force: true),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 30),
+          padding: const EdgeInsets.fromLTRB(0, 6, 0, 120),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_greeting, style: const TextStyle(color: Pal.muted, fontSize: 15)),
-                      const Text('Мой пульт', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Pal.text)),
-                    ],
-                  ),
-                ),
-                Pressable(
-                  onTap: () => widget.onGo(3),
-                  child: const Glass(
-                    radius: 18,
-                    padding: EdgeInsets.all(12),
-                    child: Icon(Icons.tune_rounded, color: Colors.white),
-                  ),
-                ),
-              ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: LargeHeader(
+                subtitle: _greeting,
+                title: 'Пульт',
+                actions: [GlassIconButton(icon: Icons.add_rounded, onTap: () => connectFlow(context))],
+              ),
             ),
             _intro(),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             _cardsCarousel(),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _action('➕', 'Подключить', () async {
-                  await connectFlow(context);
-                  if (mounted) setState(() {});
-                }, colors: Pal.gWifi),
-                _action('😂', 'Приколы', () => widget.onGo(2), colors: Pal.gFun),
-                _action('💨', 'Пук!', _quickFart, colors: const [Color(0xFF78350F), Color(0xFFB45309)]),
-                _action('📲', 'Принять', () {
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen()));
-                }, colors: Pal.gPhone),
-              ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+              child: Row(
+                children: [
+                  _shortcut(Icons.add_link_rounded, 'Подключить', Pal.accentLight, () => connectFlow(context)),
+                  _shortcut(Icons.celebration_rounded, 'Приколы', Pal.pink, () => widget.onGo(2)),
+                  _shortcut(Icons.air_rounded, 'Пук', Pal.orange, _quickFart),
+                  _shortcut(Icons.phonelink_ring_rounded, 'Принять', Pal.green, () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen()));
+                  }),
+                ],
+              ),
             ),
-            if (last != null) ...[
-              SectionTitle('⚡ Быстрый пульт • ${last.name}', action: 'Открыть', onAction: () => openDevice(context, last)),
-              QuickRemote(key: ValueKey(last.id), device: last),
-            ],
-            _nearby(),
-            _history(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [_nearby(), _history()],
+              ),
+            ),
           ],
         ),
       ),
@@ -495,24 +403,154 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// Быстрые кнопки для последнего устройства (подключается только при нажатии).
-class QuickRemote extends StatefulWidget {
-  const QuickRemote({super.key, required this.device});
-  final Device device;
+class _EmptyHero extends StatelessWidget {
+  const _EmptyHero({required this.onConnect});
+  final VoidCallback onConnect;
 
   @override
-  State<QuickRemote> createState() => _QuickRemoteState();
+  Widget build(BuildContext context) {
+    return Container(
+      height: 220,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(30),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B3A7A), Color(0xFF0A1A33), Color(0xFF0B0C10)],
+          stops: [0, 0.6, 1],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(color: const Color(0x22FFFFFF), width: 0.7),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.settings_remote_rounded, color: Colors.white, size: 30),
+          const Spacer(),
+          const Text('Подключите первое устройство',
+              style: TextStyle(fontFamily: 'InterDisplay', fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: -0.5)),
+          const SizedBox(height: 4),
+          const Text('Телевизор, проектор или телефон друга', style: TextStyle(color: Color(0xB3FFFFFF))),
+          const SizedBox(height: 14),
+          Pressable(
+            onTap: onConnect,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+              child: const Text('Подключить', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600, fontSize: 15)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _QuickRemoteState extends State<QuickRemote> {
+/// Карточка устройства как банковская карта, со стеклянными кнопками.
+class HeroCard extends StatelessWidget {
+  const HeroCard({super.key, required this.device, required this.onOpen, required this.onMenu});
+  final Device device;
+  final VoidCallback onOpen;
+  final VoidCallback onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = device;
+    final tint = deviceTint(d);
+    return Pressable(
+      onTap: onOpen,
+      onLongPress: onMenu,
+      scale: 0.985,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          gradient: LinearGradient(
+            colors: [Color.lerp(tint, Colors.black, 0.25)!, Color.lerp(tint, Colors.black, 0.72)!, const Color(0xFF0B0C10)],
+            stops: const [0, 0.55, 1],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(color: const Color(0x26FFFFFF), width: 0.7),
+        ),
+        child: Stack(
+          children: [
+            Positioned(right: -22, top: -6, child: DeviceIcon(device: d, size: 170, color: const Color(0x24FFFFFF))),
+            Positioned(
+              left: -70,
+              top: -90,
+              child: Container(
+                width: 240,
+                height: 240,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [Color(0x30FFFFFF), Color(0x00FFFFFF)]),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      DeviceIcon(device: d, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('${d.type.title} · ${d.via}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 13, fontWeight: FontWeight.w500)),
+                      ),
+                      GestureDetector(
+                        onTap: onMenu,
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(Icons.more_horiz_rounded, color: Color(0xCCFFFFFF)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(d.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontFamily: 'InterDisplay', fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: -0.6)),
+                  const SizedBox(height: 2),
+                  Text(d.ip.isEmpty ? 'Без Wi-Fi' : d.ip, style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 13)),
+                  const SizedBox(height: 12),
+                  QuickActions(device: d, onOpen: onOpen),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Стеклянные кнопки на карточке. Подключаются только при нажатии.
+class QuickActions extends StatefulWidget {
+  const QuickActions({super.key, required this.device, required this.onOpen});
+  final Device device;
+  final VoidCallback onOpen;
+
+  @override
+  State<QuickActions> createState() => _QuickActionsState();
+}
+
+class _QuickActionsState extends State<QuickActions> {
   RemoteDriver? _driver;
   final Random _rnd = Random();
 
-  RemoteDriver get _d => _driver ??= createDriver(widget.device);
+  RemoteDriver get _d => _driver ??= DriverPool.acquire(widget.device);
 
   @override
   void dispose() {
-    _driver?.dispose();
+    if (_driver != null) DriverPool.release(widget.device);
     super.dispose();
   }
 
@@ -522,11 +560,11 @@ class _QuickRemoteState extends State<QuickRemote> {
       if (!await d.ensureConnected()) {
         Haptics.error();
         final m = d.status.value.message;
-        if (mounted) snack(context, m.isEmpty ? 'Не получилось подключиться. Открой полный пульт.' : m);
+        if (mounted) snack(context, m.isEmpty ? 'Не получилось подключиться. Откройте пульт.' : cleanTitle(m));
         return;
       }
       await d.send(k);
-      Storage.instance.log('🎮', '$label • ${widget.device.name}');
+      Storage.instance.log('🎮', '$label · ${widget.device.name}');
     } catch (e) {
       Haptics.error();
       if (mounted) snack(context, netError(e));
@@ -543,35 +581,55 @@ class _QuickRemoteState extends State<QuickRemote> {
     }
   }
 
+  Widget _btn(IconData icon, String label, VoidCallback onTap, {Color? tint}) {
+    return Pressable(
+      onTap: onTap,
+      scale: 0.88,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GlassShape(
+            oval: true,
+            width: 48,
+            height: 48,
+            tint: tint,
+            child: Center(child: Icon(icon, color: Colors.white, size: 22)),
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontSize: 11, color: Color(0xCCFFFFFF), fontWeight: FontWeight.w500)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dev = widget.device;
     List<Widget> keys;
     if (dev.type == DeviceType.phone) {
       keys = [
-        KeyBtn(text: '💨', label: 'Пук', onTap: () => _phone('sound', 'Пук', fartFx[_rnd.nextInt(fartFx.length)].title)),
-        KeyBtn(text: '📳', label: 'Вибро', onTap: () => _phone('vibrate', 'Вибро')),
-        KeyBtn(text: '🔦', label: 'Фонарик', onTap: () => _phone('torch', 'Фонарик')),
-        KeyBtn(icon: Icons.stop_rounded, label: 'Стоп', color: Pal.red, onTap: () => _phone('stop', 'Стоп')),
+        _btn(Icons.air_rounded, 'Пук', () => _phone('sound', 'Пук', fartFx[_rnd.nextInt(fartFx.length)].title)),
+        _btn(Icons.vibration_rounded, 'Вибро', () => _phone('vibrate', 'Вибро')),
+        _btn(Icons.flashlight_on_rounded, 'Фонарик', () => _phone('torch', 'Фонарик')),
+        _btn(Icons.stop_rounded, 'Стоп', () => _phone('stop', 'Стоп')),
       ];
     } else if (dev.isProjector) {
       keys = [
-        KeyBtn(icon: Icons.power_settings_new_rounded, label: 'Питание', color: Pal.red, onTap: () => _key(RKey.power, 'Питание')),
-        KeyBtn(text: '❄️', label: 'Стоп-кадр', onTap: () => _key(RKey.freeze, 'Стоп-кадр')),
-        KeyBtn(text: '⬛', label: 'Скрыть', onTap: () => _key(RKey.blank, 'Скрыть экран')),
-        KeyBtn(icon: Icons.volume_up_rounded, label: 'Громче', onTap: () => _key(RKey.volUp, 'Громче')),
+        _btn(Icons.power_settings_new_rounded, 'Питание', () => _key(RKey.power, 'Питание'), tint: const Color(0x99FF453A)),
+        _btn(Icons.ac_unit_rounded, 'Стоп-кадр', () => _key(RKey.freeze, 'Стоп-кадр')),
+        _btn(Icons.visibility_off_rounded, 'Скрыть', () => _key(RKey.blank, 'Скрыть экран')),
+        _btn(Icons.gamepad_rounded, 'Пульт', widget.onOpen),
       ];
     } else {
       keys = [
-        KeyBtn(icon: Icons.power_settings_new_rounded, label: 'Питание', color: Pal.red, onTap: () => _key(RKey.power, 'Питание')),
-        KeyBtn(icon: Icons.volume_down_rounded, label: 'Тише', onTap: () => _key(RKey.volDown, 'Тише')),
-        KeyBtn(icon: Icons.volume_up_rounded, label: 'Громче', onTap: () => _key(RKey.volUp, 'Громче')),
-        KeyBtn(icon: Icons.volume_off_rounded, label: 'Без звука', onTap: () => _key(RKey.mute, 'Без звука')),
+        _btn(Icons.power_settings_new_rounded, 'Питание', () => _key(RKey.power, 'Питание'), tint: const Color(0x99FF453A)),
+        _btn(Icons.volume_down_rounded, 'Тише', () => _key(RKey.volDown, 'Тише')),
+        _btn(Icons.volume_up_rounded, 'Громче', () => _key(RKey.volUp, 'Громче')),
+        _btn(Icons.gamepad_rounded, 'Пульт', widget.onOpen),
       ];
     }
-    return Glass(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: keys),
+    return GlassLayer(
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: keys),
     );
   }
 }
@@ -585,67 +643,66 @@ class DevicesPage extends StatefulWidget {
   State<DevicesPage> createState() => _DevicesPageState();
 }
 
-class _DevicesPageState extends State<DevicesPage> {
-  @override
-  void initState() {
-    super.initState();
-    Storage.instance.rev.addListener(_changed);
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    Storage.instance.rev.removeListener(_changed);
-    super.dispose();
-  }
-
+class _DevicesPageState extends State<DevicesPage> with _DevicesListener<DevicesPage> {
   @override
   Widget build(BuildContext context) {
     final list = Storage.instance.devices;
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 30),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
         children: [
-          const Text('Устройства', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text('${list.length} подключено • нажми, чтобы открыть пульт', style: const TextStyle(color: Pal.muted)),
+          LargeHeader(
+            title: 'Устройства',
+            subtitle: list.isEmpty ? 'Пока пусто' : '${list.length} ${_plural(list.length)}',
+            actions: [GlassIconButton(icon: Icons.add_rounded, onTap: () => connectFlow(context))],
+          ),
+          const SizedBox(height: 14),
+          if (list.isEmpty)
+            const Glass(child: Text('Нажмите «+» — Пульт сам найдёт технику рядом.', style: T.sub))
+          else
+            Group(children: [
+              for (final d in list)
+                Cell(
+                  leading: deviceBadge(d),
+                  title: d.name,
+                  subtitle: [d.type.title, d.via, if (d.ip.isNotEmpty) d.ip].join(' · '),
+                  onTap: () => openDevice(context, d),
+                  onLongPress: () => deviceMenu(context, d),
+                  trailing: GestureDetector(
+                    onTap: () => deviceMenu(context, d),
+                    child: const Padding(
+                      padding: EdgeInsets.all(6),
+                      child: Icon(Icons.more_horiz_rounded, color: Pal.muted),
+                    ),
+                  ),
+                ),
+            ]),
           const SizedBox(height: 16),
+          WideBtn(text: 'Подключить устройство', icon: Icons.add_rounded, color: Pal.accent, onTap: () => connectFlow(context)),
+          const SizedBox(height: 10),
           WideBtn(
-            text: 'Подключить устройство',
-            emoji: '➕',
-            color: Pal.accent,
+            text: 'Проектор Epson: настройка',
+            icon: Icons.videocam_rounded,
             onTap: () async {
-              await connectFlow(context);
-              if (mounted) setState(() {});
+              final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => const EpsonSetupScreen()));
+              if (d == null || !context.mounted) return;
+              await Storage.instance.add(d);
+              Storage.instance.log('➕', 'Добавлено: ${d.name}');
+              if (context.mounted) await openDevice(context, d);
             },
           ),
-          const SizedBox(height: 16),
-          for (final d in list)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: SizedBox(
-                height: 150,
-                child: DeviceCard(
-                  device: d,
-                  onTap: () async {
-                    await openDevice(context, d);
-                    if (mounted) setState(() {});
-                  },
-                  onMenu: () => deviceMenu(context, d, () {
-                    if (mounted) setState(() {});
-                  }),
-                ),
-              ),
-            ),
-          if (list.isEmpty)
-            const Box(child: Text('Пока пусто. Нажми «Подключить устройство» — я сам найду технику рядом.')),
         ],
       ),
     );
+  }
+
+  String _plural(int n) {
+    final m10 = n % 10;
+    final m100 = n % 100;
+    if (m10 == 1 && m100 != 11) return 'устройство';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'устройства';
+    return 'устройств';
   }
 }
 
@@ -661,18 +718,27 @@ class MorePage extends StatefulWidget {
 class _MorePageState extends State<MorePage> {
   final Storage _s = Storage.instance;
 
-  Widget _switch(String emoji, String title, String sub, bool value, ValueChanged<bool> onChanged) {
-    return SwitchListTile(
-      value: value,
-      onChanged: (v) {
-        Haptics.select();
-        onChanged(v);
-        setState(() {});
-      },
-      secondary: Text(emoji, style: const TextStyle(fontSize: 24)),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(sub, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+  Widget _switch(IconData icon, Color color, String title, String sub, bool value, ValueChanged<bool> onChanged) {
+    return Cell(
+      icon: icon,
+      color: color,
+      title: title,
+      subtitle: sub,
+      chevron: false,
+      trailing: Switch(
+        value: value,
+        activeTrackColor: Pal.green,
+        onChanged: (v) {
+          Haptics.select();
+          onChanged(v);
+          setState(() {});
+        },
+      ),
     );
+  }
+
+  void _restyle() {
+    GlassConfig.version.value++;
   }
 
   @override
@@ -680,64 +746,78 @@ class _MorePageState extends State<MorePage> {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 30),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
         children: [
-          const Text('Ещё', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 92,
-            child: BigTile(
-              emoji: '📲',
+          const LargeHeader(title: 'Ещё'),
+          const SizedBox(height: 14),
+          Group(children: [
+            Cell(
+              icon: Icons.phonelink_ring_rounded,
+              color: Pal.green,
               title: 'Принимать приколы',
-              subtitle: 'Открой на телефоне друга — и присылай ему пуки, картинки, вибрацию',
-              colors: Pal.gPhone,
+              subtitle: 'Включите на телефоне друга — и присылайте ему звуки и картинки',
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen())),
+            ),
+            Cell(
+              leading: const IconBadge(
+                color: Pal.accent,
+                child: SizedBox(width: 21, height: 21, child: CustomPaint(painter: ProjectorGlyph(Pal.accentLight))),
+              ),
+              title: 'Проектор Epson',
+              subtitle: 'Проверка подключения и что включить в меню',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EpsonSetupScreen())),
+            ),
+          ]),
+          const SectionTitle('Стекло'),
+          Glass(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GlassLayer(
+                  child: GlassSegmented(
+                    labels: const ['Живое', 'Простое', 'Выкл.'],
+                    index: _s.glassMode.clamp(0, 2).toInt(),
+                    onChanged: (i) {
+                      _s.glassMode = i;
+                      setState(() {});
+                      _restyle();
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Живое — преломление и блики, как в iPhone. Простое — только размытие. '
+                  'Выкл. — обычные кнопки, меньше всего тратит батарею.',
+                  style: T.sub,
+                ),
+              ],
             ),
           ),
           const SectionTitle('Настройки'),
-          Glass(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              children: [
-                _switch('📳', 'Вибро-отклик', 'Лёгкая вибрация при нажатиях', _s.haptics, (v) => _s.haptics = v),
-                _switch('🔋', 'Экономия батареи', 'Меньше эффектов и кадров в анимациях', _s.saver, (v) => _s.saver = v),
-              ],
-            ),
-          ),
-          const SectionTitle('Помощь'),
-          const Glass(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('📽️ Проектор Epson не находится?', style: TextStyle(fontWeight: FontWeight.w800)),
-                SizedBox(height: 6),
-                Text('В меню проектора → «Сеть»: включи Wi-Fi/LAN и «Управление по сети». '
-                    '«Режим ожидания» → «Связь вкл.». Телефон и проектор — в одной сети.',
-                    style: TextStyle(color: Pal.muted)),
-                SizedBox(height: 14),
-                Text('🖼️ Как вывести прикол на проектор?', style: TextStyle(fontWeight: FontWeight.w800)),
-                SizedBox(height: 6),
-                Text('Вкладка «Приколы» → «📱 Этот телефон» и включи трансляцию экрана '
-                    '(Epson iProjection, «Трансляция» Xiaomi или HDMI-кабель).',
-                    style: TextStyle(color: Pal.muted)),
-                SizedBox(height: 14),
-                Text('🔴 Нет Wi-Fi у техники?', style: TextStyle(fontWeight: FontWeight.w800)),
-                SizedBox(height: 6),
-                Text('«Подключить» → «ИК-пульт»: телефон работает как обычный пульт.', style: TextStyle(color: Pal.muted)),
-              ],
-            ),
-          ),
+          Group(children: [
+            _switch(Icons.vibration_rounded, Pal.purple, 'Вибро-отклик', 'Лёгкая вибрация при нажатиях', _s.haptics,
+                (v) => _s.haptics = v),
+            _switch(Icons.battery_saver_rounded, Pal.yellow, 'Экономия батареи', 'Без стекла, анимации реже', _s.saver, (v) {
+              _s.saver = v;
+              _restyle();
+            }),
+          ]),
           const SectionTitle('Данные'),
-          WideBtn(
-            text: 'Очистить историю',
-            emoji: '🧹',
-            onTap: () {
-              _s.clearHistory();
-              snack(context, 'История очищена');
-            },
-          ),
-          const SizedBox(height: 24),
-          const Center(child: Text('Пульт 5.0 • сделано с ❤️', style: TextStyle(color: Pal.muted))),
+          Group(children: [
+            Cell(
+              icon: Icons.delete_sweep_rounded,
+              color: Pal.red,
+              title: 'Очистить историю',
+              chevron: false,
+              onTap: () {
+                _s.clearHistory();
+                snack(context, 'История очищена');
+              },
+            ),
+          ]),
+          const SizedBox(height: 28),
+          const Center(child: Text('Пульт 6.0', style: T.caption)),
         ],
       ),
     );

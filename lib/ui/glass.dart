@@ -24,6 +24,9 @@ class GlassConfig {
 
   static final LiquidGlassSettings settings = LiquidGlassSettings.ios27RegularDark();
 
+  /// Меняется, когда в настройках переключили стекло — экраны перерисовываются.
+  static final ValueNotifier<int> version = ValueNotifier<int>(0);
+
   /// Загрузить шейдеры заранее (не обязательно, просто первый кадр красивее).
   static void warmUp() {
     try {

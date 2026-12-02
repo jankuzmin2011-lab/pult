@@ -30,11 +30,14 @@ class ScreenTarget {
   ScreenTarget(this.name, this.ip, this.kind, [this.dlna]);
 }
 
-final ScreenTarget phoneTarget = ScreenTarget('📱 Этот телефон (на весь экран)', '', ScreenKind.phone);
+final ScreenTarget phoneTarget = ScreenTarget('Этот телефон (на весь экран)', '', ScreenKind.phone);
 
 class ShowScreen extends StatefulWidget {
-  const ShowScreen({super.key, this.preferIp});
+  const ShowScreen({super.key, this.preferIp, this.embedded = false});
   final String? preferIp;
+
+  /// Вкладка на главном экране (снизу парящее меню — оставляем место).
+  final bool embedded;
 
   @override
   State<ShowScreen> createState() => _ShowScreenState();
@@ -287,7 +290,7 @@ class _ShowScreenState extends State<ShowScreen> {
         children: [
           Row(
             children: [
-              const Text('Куда показать', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+              const Text('Куда показать', style: T.headline),
               const Spacer(),
               ValueListenableBuilder<double?>(
                 valueListenable: _net.progress,
@@ -305,9 +308,13 @@ class _ShowScreenState extends State<ShowScreen> {
                 ChoiceChip(
                   label: Text(t.kind == ScreenKind.phone
                       ? t.name
-                      : '${t.name} • ${t.kind == ScreenKind.cast ? 'Cast' : 'DLNA'}'),
+                      : '${t.name} · ${t.kind == ScreenKind.cast ? 'Cast' : 'DLNA'}'),
                   selected: identical(_target, t),
-                  onSelected: (_) => setState(() => _target = t),
+                  showCheckmark: false,
+                  onSelected: (_) {
+                    Haptics.select();
+                    setState(() => _target = t);
+                  },
                 ),
             ],
           ),
@@ -315,9 +322,9 @@ class _ShowScreenState extends State<ShowScreen> {
             const SizedBox(height: 8),
             const Text(
               'Прикол откроется на весь экран телефона. Чтобы он был на проекторе или телевизоре — '
-              'включи трансляцию экрана: Epson iProjection («Зеркальное отображение»), '
+              'включите трансляцию экрана: Epson iProjection («Зеркальное отображение»), '
               '«Трансляция»/«投屏» в шторке Xiaomi или кабель HDMI.',
-              style: TextStyle(color: Pal.muted, fontSize: 12.5),
+              style: T.sub,
             ),
             const SizedBox(height: 8),
             Row(
@@ -363,12 +370,8 @@ class _ShowScreenState extends State<ShowScreen> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            colors: [bg.withAlpha(bg.a < 0.5 ? (bg.a * 255).round() : 235), dark.withAlpha(bg.a < 0.5 ? (bg.a * 255).round() : 235)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: const Color(0x2EFFFFFF)),
+          color: Color.alphaBlend(bg.withAlpha(bg.a < 0.5 ? 40 : 70), Pal.surface),
+          border: Border.all(color: Pal.line, width: 0.7),
         ),
         child: Stack(
           children: [
@@ -384,7 +387,7 @@ class _ShowScreenState extends State<ShowScreen> {
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(color: Pal.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -455,7 +458,7 @@ class _ShowScreenState extends State<ShowScreen> {
             },
           ),
         ),
-        const SectionTitle('⭐ Избранное'),
+        const SectionTitle('Избранное'),
         if (tiles.isEmpty)
           const Box(
             child: Text('Пока пусто. Удерживай палец на любом прикол — и он появится здесь.',
@@ -537,7 +540,8 @@ class _ShowScreenState extends State<ShowScreen> {
       length: 5,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Приколы', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 26)),
+          title: const Text('Приколы', style: T.large),
+          toolbarHeight: 64,
           centerTitle: false,
           bottom: TabBar(
             isScrollable: true,
@@ -545,19 +549,20 @@ class _ShowScreenState extends State<ShowScreen> {
             dividerColor: Colors.transparent,
             indicatorSize: TabBarIndicatorSize.tab,
             indicator: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: const LinearGradient(colors: Pal.gFun),
+              borderRadius: BorderRadius.circular(16),
+              color: const Color(0x24FFFFFF),
             ),
             labelColor: Colors.white,
             unselectedLabelColor: Pal.muted,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Inter'),
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
             onTap: (_) => Haptics.select(),
             tabs: const [
-              Tab(text: '  ⭐ Лучшее  '),
-              Tab(text: '  🖼️ Картинки  '),
-              Tab(text: '  ✨ Анимации  '),
-              Tab(text: '  💨 Звуки  '),
-              Tab(text: '  📷 Своё  '),
+              Tab(text: '  Лучшее  '),
+              Tab(text: '  Картинки  '),
+              Tab(text: '  Анимации  '),
+              Tab(text: '  Звуки  '),
+              Tab(text: '  Своё  '),
             ],
           ),
         ),
@@ -569,12 +574,12 @@ class _ShowScreenState extends State<ShowScreen> {
             SafeArea(
               top: false,
               child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                color: Pal.sheet,
+                padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 96 : 8),
+                color: Colors.transparent,
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(_status.isEmpty ? 'Выбери прикол 👆' : _status,
+                      child: Text(_status.isEmpty ? 'Выберите прикол' : _status,
                           maxLines: 2, overflow: TextOverflow.ellipsis),
                     ),
                     FilledButton.tonalIcon(

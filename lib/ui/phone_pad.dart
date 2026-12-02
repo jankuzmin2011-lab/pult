@@ -58,29 +58,27 @@ class _PhonePadState extends State<PhonePad> {
   }
 
   Widget _tile(String emoji, String title, Color bg, VoidCallback onTap) {
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          tap();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(emoji, style: const TextStyle(fontSize: 26)),
-              const SizedBox(height: 3),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
-            ],
-          ),
+    return Pressable(
+      onTap: onTap,
+      scale: 0.92,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(bg.withAlpha(bg.a < 0.5 ? 40 : 70), Pal.surface),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Pal.line, width: 0.7),
+        ),
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 26)),
+            const SizedBox(height: 4),
+            Text(title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Pal.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ],
         ),
       ),
     );

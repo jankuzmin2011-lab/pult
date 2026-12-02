@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../util/scanner.dart';
 import 'bt_setup_screen.dart';
+import 'epson_screen.dart';
 import 'ir_setup_screen.dart';
 import 'kit.dart';
 
@@ -55,8 +56,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text('Что это за устройство?\n${h.label} • ${h.ip}',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Text('Что это за устройство?\n${h.label} · ${h.ip}', style: T.headline),
             ),
             for (final t in DeviceTypeText.wifiTypes)
               ListTile(title: Text(t.title), onTap: () => Navigator.pop(c, t)),
@@ -70,13 +70,6 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
   Future<void> _push(Widget screen) async {
     final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => screen));
     if (d != null && mounted) Navigator.pop(context, d);
-  }
-
-  Widget _way(String emoji, String title, String sub, List<Color> colors, VoidCallback onTap) {
-    return SizedBox(
-      height: 78,
-      child: BigTile(emoji: emoji, title: title, subtitle: sub, colors: colors, onTap: onTap),
-    );
   }
 
   Future<void> _autoDetect() async {
@@ -105,45 +98,62 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
     _finish(ip, _type, '${isPj ? 'Проектор' : 'Телевизор'} (.${ip.split('.').last})');
   }
 
+  Device _temp(FoundDevice f) => Device(id: '', name: f.name, ip: f.ip, type: f.type);
+
+  Widget _foundCell(FoundDevice f) {
+    final d = _temp(f);
+    final added = _added(f.ip);
+    return Cell(
+      leading: IconBadge(color: deviceTint(d), child: DeviceIcon(device: d, size: 21, color: deviceTint(d))),
+      title: f.name,
+      subtitle: '${f.type.title} · ${f.ip}',
+      trailing: added
+          ? const Text('уже есть', style: T.caption)
+          : Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(20)),
+              child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+            ),
+      onTap: () => _finish(f.ip, f.type, f.name),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Подключить')),
+      appBar: AppBar(title: const Text('Подключение', style: T.headline), centerTitle: true),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
-          const Text('Ищу телевизоры, проекторы и телефоны рядом. Нажми на найденное — и готово.',
-              style: TextStyle(color: Pal.muted)),
-          ValueListenableBuilder<String>(
-            valueListenable: _net.summary,
-            builder: (context, sum, _) => sum.isEmpty
-                ? const SizedBox()
-                : Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(sum, style: const TextStyle(color: Pal.muted, fontSize: 12)),
-                  ),
-          ),
-          const SizedBox(height: 12),
           ValueListenableBuilder<double?>(
             valueListenable: _net.progress,
             builder: (context, p, _) {
-              if (p == null) return const SizedBox();
+              final busy = p != null;
               return Glass(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                 child: Row(
                   children: [
-                    const SizedBox(width: 64, height: 64, child: Radar()),
-                    const SizedBox(width: 16),
+                    SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: busy ? const Radar() : const Icon(Icons.wifi_find_rounded, color: Pal.accentLight, size: 30),
+                    ),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Ищу рядом… ${(p * 100).round()}%',
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                          const SizedBox(height: 10),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(value: p, minHeight: 7),
-                          ),
+                          Text(p != null ? 'Ищу рядом… ${(p * 100).round()}%' : 'Поиск в Wi-Fi', style: T.headline),
+                          const SizedBox(height: 3),
+                          const Text('Телевизоры, проекторы и телефоны в вашей сети. Нажмите на найденное — и готово.',
+                              style: T.sub),
+                          if (busy) ...[
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(value: p, minHeight: 4, backgroundColor: Pal.surface3),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -156,116 +166,105 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
             valueListenable: _net.error,
             builder: (context, e, _) => e == null
                 ? const SizedBox()
-                : Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(e, style: const TextStyle(color: Pal.red)),
-                  ),
+                : Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, style: const TextStyle(color: Pal.red))),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 74,
+            child: BigTile(
+              emoji: '📽️',
+              title: 'Проектор Epson',
+              subtitle: 'Пошаговое подключение и проверка',
+              colors: Pal.gWifi,
+              onTap: () => _push(const EpsonSetupScreen()),
+            ),
           ),
           ValueListenableBuilder<List<FoundDevice>>(
             valueListenable: _net.found,
             builder: (context, found, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final f in found)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Box(
-                      onTap: () => _finish(f.ip, f.type, f.name),
-                      child: Row(
-                        children: [
-                          Text(f.type.isWifiProjector ? '📽️' : '📺', style: const TextStyle(fontSize: 32)),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(f.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                                Text('${f.type.title} • ${f.ip}',
-                                    style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                              ],
-                            ),
-                          ),
-                          _added(f.ip)
-                              ? const Text('уже есть', style: TextStyle(color: Pal.muted))
-                              : const Icon(Icons.add_circle, color: Pal.green, size: 30),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (found.isEmpty && !_net.scanning)
-                  const Box(
+                const SectionTitle('Найдено'),
+                if (found.isNotEmpty)
+                  Group(children: [for (final f in found) _foundCell(f)])
+                else if (!_net.scanning)
+                  const Glass(
                     child: Text(
-                      'Ничего не нашлось 🤔\n'
-                      '• Включи телевизор или проектор.\n'
-                      '• Проверь, что телефон в той же Wi-Fi сети.\n'
-                      '• Epson: в меню проектора «Сеть» включи управление по сети, а «Режим ожидания» — «Связь вкл.».\n'
-                      '• Если в роутере включена «изоляция клиентов» или это гостевая сеть — устройства не видят друг друга.\n'
-                      '• Нет Wi-Fi у техники? Используй ИК-пульт или Bluetooth на главном экране.',
+                      'Пока ничего не нашлось.\n'
+                      '• Включите телевизор или проектор.\n'
+                      '• Телефон должен быть в той же сети Wi-Fi.\n'
+                      '• Гостевая сеть или «изоляция клиентов» в роутере мешают поиску.\n'
+                      '• Нет Wi-Fi у техники? Используйте ИК-пульт ниже.',
+                      style: TextStyle(color: Pal.muted, height: 1.45),
                     ),
-                  ),
+                  )
+                else
+                  const Glass(child: Text('Ищу…', style: T.sub)),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _scan,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Искать снова'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          ),
+          const SizedBox(height: 10),
+          WideBtn(text: 'Искать снова', icon: Icons.refresh_rounded, onTap: _scan),
           ValueListenableBuilder<List<NetHost>>(
             valueListenable: _net.hosts,
             builder: (context, hosts, _) {
               final known = _net.found.value.map((f) => f.ip).toSet();
               final others = hosts.where((h) => !known.contains(h.ip)).toList();
               if (others.isEmpty) return const SizedBox();
-              return Theme(
-                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text('🔎 Другие устройства в сети (${others.length})',
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: const Text('Не узнал сам? Нажми и выбери, что это', style: TextStyle(fontSize: 12)),
-                  children: [
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SectionTitle('Другие устройства в сети (${others.length})'),
+                  Group(children: [
                     for (final h in others)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.devices_other),
-                        title: Text(h.label),
-                        subtitle: Text('${h.ip} • порты: ${h.ports.join(', ')}', style: const TextStyle(fontSize: 11.5)),
+                      Cell(
+                        icon: Icons.devices_other_rounded,
+                        color: Pal.muted,
+                        title: h.label,
+                        subtitle: '${h.ip} · порты ${h.ports.join(', ')}',
                         onTap: () => _pickType(h),
                       ),
-                  ],
-                ),
+                  ]),
+                ],
               );
             },
           ),
           const SectionTitle('Другие способы'),
-          _way('🔴', 'ИК-пульт', 'Как обычный пульт, без Wi-Fi', Pal.gIr, () => _push(const IrSetupScreen())),
-          const SizedBox(height: 10),
-          _way('🔵', 'Bluetooth', 'Пульт и клавиатура для ТВ и телефонов', Pal.gBt, () => _push(const BtSetupScreen())),
-          const SizedBox(height: 10),
-          _way('📱', 'Телефон друга', 'Друг нажимает «Принять» в Пульте — и он появится выше', Pal.gPhone, () {
-            snack(context, 'На телефоне друга: Пульт → «📲 Принять». Потом нажми «Искать снова».');
-          }),
-          const SectionTitle('Добавить вручную по IP'),
-          const Text('IP есть в настройках телевизора/проектора: Сеть → Состояние сети.',
-              style: TextStyle(color: Pal.muted, fontSize: 13)),
+          Group(children: [
+            Cell(
+              icon: Icons.settings_remote_rounded,
+              color: Pal.red,
+              title: 'ИК-пульт',
+              subtitle: 'Телефон работает как обычный пульт, без Wi-Fi',
+              onTap: () => _push(const IrSetupScreen()),
+            ),
+            Cell(
+              icon: Icons.bluetooth_rounded,
+              color: Pal.cyan,
+              title: 'Bluetooth',
+              subtitle: 'Пульт и клавиатура для ТВ и телефонов',
+              onTap: () => _push(const BtSetupScreen()),
+            ),
+            Cell(
+              icon: Icons.phonelink_ring_rounded,
+              color: Pal.green,
+              title: 'Телефон друга',
+              subtitle: 'Друг открывает Пульт → «Принять». Он появится в «Найдено»',
+              onTap: () => snack(context, 'На телефоне друга: Пульт → «Принять». Потом «Искать снова».'),
+            ),
+          ]),
+          const SectionTitle('По IP-адресу'),
+          const Text('IP есть в настройках техники: «Сеть» → «Состояние сети».', style: T.sub),
           const SizedBox(height: 10),
           TextField(
             controller: _ipCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'IP-адрес', hintText: '192.168.1.25'),
+            decoration: fieldDecoration('192.168.1.25'),
           ),
           const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _autoDetect,
-            icon: const Icon(Icons.auto_fix_high),
-            label: const Text('Определить автоматически'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-          ),
-          const SizedBox(height: 12),
-          const Text('Или выбери тип сам:', style: TextStyle(color: Pal.muted)),
+          WideBtn(text: 'Определить автоматически', icon: Icons.auto_fix_high_rounded, onTap: _autoDetect),
+          const SizedBox(height: 14),
+          const Text('Или выберите тип сами:', style: T.sub),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -275,16 +274,16 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
                 ChoiceChip(
                   label: Text(t.title),
                   selected: _type == t,
-                  onSelected: (_) => setState(() => _type = t),
+                  showCheckmark: false,
+                  onSelected: (_) {
+                    Haptics.select();
+                    setState(() => _type = t);
+                  },
                 ),
             ],
           ),
           const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _manual,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            child: const Text('Добавить'),
-          ),
+          WideBtn(text: 'Добавить', color: Pal.accent, onTap: _manual),
         ],
       ),
     );
@@ -332,12 +331,12 @@ class _RadarPainter extends CustomPainter {
         center,
         maxR * p,
         Paint()
-          ..color = Color.fromARGB(((1 - p) * 200).round(), 139, 92, 246)
+          ..color = Color.fromARGB(((1 - p) * 210).round(), 10, 132, 255)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3,
       );
     }
-    canvas.drawCircle(center, 7, Paint()..color = const Color(0xFFC4B5FD));
+    canvas.drawCircle(center, 6, Paint()..color = const Color(0xFF5EADFF));
   }
 
   @override

@@ -173,7 +173,7 @@ class _ReceiverScreenState extends State<ReceiverScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('📲 Принимаю приколы')),
+      appBar: AppBar(title: const Text('Принимаю приколы', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
