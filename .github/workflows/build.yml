@@ -8,6 +8,8 @@ jobs:
   android:
     name: Android (APK)
     runs-on: ubuntu-latest
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

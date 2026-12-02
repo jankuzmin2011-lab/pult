@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../drivers/driver.dart';
+import '../drivers/epson.dart';
 import '../drivers/pjlink.dart';
 import 'kit.dart';
 
@@ -234,7 +235,8 @@ class ProjectorPad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final has = _Has(driver.supported);
-    final pj = driver is PjLinkDriver ? driver as PjLinkDriver : null;
+    final d = driver;
+    final pj = d is PjLinkDriver ? d : (d is EpsonDriver ? d.pjlink : null);
     final info = pj?.info;
 
     Widget btn(String t, String e, RKey k, {Color? color}) =>

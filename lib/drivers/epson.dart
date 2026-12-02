@@ -1,14 +1,29 @@
-// Проекторы Epson по сети (ESC/VP.net, порт 3629).
-// Умеет больше, чем PJLink: перевернуть картинку, синий экран, зум/фокус (на моделях с мотором), режимы цвета.
+// Проекторы Epson по сети. Подключается сам, перебирая способы:
+// 1) ESC/VP.net (порт 3629) — больше всего функций;
+// 2) PJLink (порт 4352) — если ESC/VP.net выключен в меню;
+// 3) Веб-управление (порт 80) — если включено только оно.
+// Пароли по умолчанию пробует сам: пустой и «admin».
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../models.dart';
 import 'driver.dart';
+import 'epson_web.dart';
+import 'pjlink.dart';
 
 class EpsonDriver extends RemoteDriver {
   EpsonDriver(super.device);
+
+  /// Как сейчас подключены: escvp / pjlink / web.
+  String mode = 'escvp';
+  PjLinkDriver? _pj;
+  EpsonWeb? _web;
+  DateTime _lastIo = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// PJLink-подключение (если Epson управляется через PJLink).
+  PjLinkDriver? get pjlink => mode == 'pjlink' ? _pj : null;
 
   Socket? _socket;
   StreamSubscription<Uint8List>? _sub;
@@ -74,7 +89,13 @@ class EpsonDriver extends RemoteDriver {
   };
 
   @override
-  Set<RKey> get supported => {
+  Set<RKey> get supported {
+    final pj = _pj;
+    if (mode == 'pjlink' && pj != null) return pj.supported;
+    return _escSupported;
+  }
+
+  static final Set<RKey> _escSupported = {
         ..._simple.keys,
         RKey.power,
         RKey.freeze,
@@ -94,6 +115,9 @@ class EpsonDriver extends RemoteDriver {
         RKey.keystoneUp,
         RKey.keystoneDown,
       };
+
+  @override
+  String get via => mode == 'pjlink' ? 'Wi-Fi • PJLink' : (mode == 'web' ? 'Wi-Fi • Веб' : 'Wi-Fi • ESC/VP');
 
   // ---------- соединение ----------
 
@@ -143,14 +167,54 @@ class EpsonDriver extends RemoteDriver {
     }
   }
 
+  List<String> _passwords() {
+    final saved = device.extra['password'] ?? '';
+    return <String>{saved, '', 'admin'}.toList();
+  }
+
   Future<void> _open() async {
-    if (_socket != null && !_closed) return;
+    if (_socket != null && !_closed) {
+      // Долго молчали — проектор мог тихо закрыть связь. Открываем заново.
+      if (DateTime.now().difference(_lastIo) < const Duration(seconds: 40)) return;
+      _close();
+    }
+    RemoteError? authErr;
+    for (final pwd in _passwords()) {
+      final code = await _handshake(pwd);
+      if (code == 0x20) {
+        if (pwd != (device.extra['password'] ?? '')) {
+          device.extra['password'] = pwd;
+          unawaited(Storage.instance.save());
+        }
+        _lastIo = DateTime.now();
+        return;
+      }
+      _close();
+      if (code == 0x41) {
+        authErr = RemoteError('Проектор просит пароль. Нажмите «Ввести пароль».\n'
+            'Это «Пароль монитора» (Monitor Password) в меню «Сеть».');
+        continue;
+      }
+      if (code == 0x53) {
+        throw RemoteError('Проектором сейчас управляет другая программа (например, iProjection на компьютере). '
+            'Закройте её и нажмите «Повторить».');
+      }
+      if (code == 0x43 || code == 0x45 || code == 0x55) {
+        throw RemoteError('Проектор не пускает команды. В меню проектора: «Сеть» → «Другое» → '
+            '«Связь команд» (Command Communication) → «Совместимо» (Compatible).');
+      }
+      throw RemoteError('Проектор не принял подключение (код $code).');
+    }
+    throw authErr ?? RemoteError('Проектор просит пароль.');
+  }
+
+  /// Одно «рукопожатие» ESC/VP.net. Возвращает код ответа (0x20 — всё хорошо).
+  Future<int> _handshake(String pwd) async {
     _buf.clear();
-    final s = await Socket.connect(device.ip, 3629, timeout: const Duration(seconds: 5));
+    final s = await Socket.connect(device.ip, 3629, timeout: const Duration(seconds: 4));
     _socket = s;
     _closed = false;
     _sub = s.listen(_onData, onDone: _onDone, onError: (Object _) => _onDone(), cancelOnError: true);
-    final pwd = device.extra['password'] ?? '';
     final header = <int>[
       ...ascii.encode('ESC/VP.net'),
       0x10, // версия 1.0
@@ -173,10 +237,7 @@ class EpsonDriver extends RemoteDriver {
         await _readBytes(18 * extraHeaders);
       } catch (_) {}
     }
-    if (status == 0x41) throw RemoteError('Проектор просит пароль. Нажми «Ввести пароль».');
-    if (status == 0x43) throw RemoteError('Неверный пароль проектора.');
-    if (status == 0x53) throw RemoteError('Проектор занят. Подожди минуту.');
-    if (status != 0x20) throw RemoteError('Проектор не принял подключение (код $status).');
+    return status;
   }
 
   void _close() {
@@ -191,6 +252,8 @@ class EpsonDriver extends RemoteDriver {
 
   /// Одна команда. Возвращает ответ (для запросов «?») или бросает ошибку.
   Future<String> _cmd(String command, {Duration timeout = const Duration(seconds: 8)}) {
+    final web = _web;
+    if (mode == 'web' && web != null) return web.command(command);
     final c = Completer<String>();
     _queue = _queue.then<void>((_) async {
       for (var attempt = 0; attempt < 2; attempt++) {
@@ -200,6 +263,7 @@ class EpsonDriver extends RemoteDriver {
           _socket!.add(latin1.encode('$command\r'));
           await _socket!.flush();
           final r = await _readReply(timeout);
+          _lastIo = DateTime.now();
           if (r.contains('ERR')) {
             c.completeError(RemoteError('ERR'));
           } else {
@@ -232,16 +296,124 @@ class EpsonDriver extends RemoteDriver {
 
   @override
   Future<void> connect() async {
-    setState(ConnState.connecting);
-    try {
-      await _open();
-      final p = await _get('PWR');
-      final lamp = await _get('LAMP');
-      setState(ConnState.connected, '${_powerText(p)}${lamp != null ? '\n💡 Лампа: $lamp ч' : ''}');
-    } catch (e) {
-      _close();
-      fail(netError(e));
+    setState(ConnState.connecting, 'Ищу проектор…');
+    _dropAlt();
+    final saved = device.extra['mode'];
+    final order = <String>['escvp', 'pjlink', 'web'];
+    if (saved != null && order.remove(saved)) order.insert(0, saved);
+    String? lastErr;
+    var needPwd = false;
+    for (final m in order) {
+      if (disposed) return;
+      try {
+        final msg = await _tryMode(m);
+        if (msg == null) continue;
+        mode = m;
+        if (device.extra['mode'] != m) {
+          device.extra['mode'] = m;
+          unawaited(Storage.instance.save());
+        }
+        needsPassword = false;
+        setState(ConnState.connected, msg);
+        return;
+      } on RemoteError catch (e) {
+        lastErr ??= e.message;
+        if (e.message.toLowerCase().contains('пароль')) needPwd = true;
+      } catch (e) {
+        lastErr ??= netError(e);
+      }
     }
+    _close();
+    _dropAlt();
+    mode = 'escvp';
+    final diag = await EpsonDoctor.explain(device.ip, needPassword: needPwd);
+    fail(diag ?? lastErr ?? 'Не получилось подключиться к проектору.');
+    if (needPwd) needsPassword = true;
+  }
+
+  /// Пробует один способ. Возвращает текст «что с проектором» или null, если способ недоступен.
+  Future<String?> _tryMode(String m) async {
+    switch (m) {
+      case 'escvp':
+        {
+          setState(ConnState.connecting, 'Подключаюсь (ESC/VP.net)…');
+          mode = 'escvp';
+          try {
+            await _open();
+          } on SocketException {
+            return null;
+          } on TimeoutException {
+            _close();
+            return null;
+          }
+          final p = await _get('PWR');
+          final lamp = await _get('LAMP');
+          return '${_powerText(p)}${lamp != null ? '\nЛампа: $lamp ч' : ''}';
+        }
+      case 'pjlink':
+        {
+          if (!await _portOpen(4352)) return null;
+          setState(ConnState.connecting, 'Подключаюсь (PJLink)…');
+          final pj = PjLinkDriver(device);
+          await pj.connect();
+          if (pj.st != ConnState.connected) {
+            final msg = pj.status.value.message;
+            pj.dispose();
+            if (msg.toLowerCase().contains('пароль')) throw RemoteError(msg);
+            return null;
+          }
+          _pj = pj;
+          pj.status.addListener(_mirrorPj);
+          return pj.status.value.message;
+        }
+      default:
+        {
+          if (!await _portOpen(80)) return null;
+          setState(ConnState.connecting, 'Подключаюсь (веб-управление)…');
+          final web = EpsonWeb(device.ip, device.extra['password'] ?? '');
+          if (!await web.probe()) {
+            web.close();
+            return null;
+          }
+          _web = web;
+          mode = 'web';
+          final p = await _get('PWR');
+          return '${_powerText(p)}\nУправление через веб.';
+        }
+    }
+  }
+
+  Future<bool> _portOpen(int port) async {
+    try {
+      final s = await Socket.connect(device.ip, port, timeout: const Duration(seconds: 3));
+      s.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _mirrorPj() {
+    final pj = _pj;
+    if (pj == null || disposed) return;
+    final v = pj.status.value;
+    if (v.state == ConnState.error) {
+      needsPassword = pj.needsPassword;
+      fail(v.message);
+    } else {
+      setState(v.state, v.message);
+    }
+  }
+
+  void _dropAlt() {
+    final pj = _pj;
+    if (pj != null) {
+      pj.status.removeListener(_mirrorPj);
+      pj.dispose();
+    }
+    _pj = null;
+    _web?.close();
+    _web = null;
   }
 
   String _powerText(String? p) {
@@ -293,6 +465,8 @@ class EpsonDriver extends RemoteDriver {
 
   @override
   Future<void> send(RKey key) async {
+    final pj = _pj;
+    if (mode == 'pjlink' && pj != null) return pj.send(key);
     final simple = _simple[key];
     if (simple != null) {
       if (key == RKey.freezeOn) _freeze = true;
@@ -426,7 +600,9 @@ class EpsonDriver extends RemoteDriver {
   }
 
   @override
-  List<ExtraAction> get extras => [
+  List<ExtraAction> get extras => mode == 'pjlink' ? (_pj?.extras ?? const []) : _escExtras;
+
+  List<ExtraAction> get _escExtras => [
         ExtraAction('🔵', 'Синий экран', (_) => send(RKey.blueScreen)),
         ExtraAction('⬛', 'Чёрный экран', (_) async {
           try {
@@ -445,5 +621,6 @@ class EpsonDriver extends RemoteDriver {
   void dispose() {
     super.dispose();
     _close();
+    _dropAlt();
   }
 }
