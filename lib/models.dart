@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'util/cert.dart';
@@ -114,12 +115,83 @@ class Device {
 }
 
 /// Хранит список устройств и ключи в памяти телефона.
+class HistoryItem {
+  final String emoji;
+  final String text;
+  final DateTime time;
+  HistoryItem(this.emoji, this.text, this.time);
+
+  Map<String, dynamic> toJson() => {'e': emoji, 't': text, 'at': time.millisecondsSinceEpoch};
+
+  static HistoryItem fromJson(Map<String, dynamic> j) => HistoryItem(
+        '${j['e'] ?? '•'}',
+        '${j['t'] ?? ''}',
+        DateTime.fromMillisecondsSinceEpoch((j['at'] as num?)?.toInt() ?? 0),
+      );
+}
+
 class Storage {
   Storage._();
   static final Storage instance = Storage._();
 
   late SharedPreferences _prefs;
   final List<Device> devices = <Device>[];
+
+  /// Последние действия (как «история операций» в банке).
+  final ValueNotifier<List<HistoryItem>> history = ValueNotifier<List<HistoryItem>>(const []);
+
+  /// Избранные приколы (названия).
+  final ValueNotifier<Set<String>> favorites = ValueNotifier<Set<String>>(const {});
+
+  bool get haptics => _prefs.getBool('haptics') ?? true;
+  set haptics(bool v) => _prefs.setBool('haptics', v);
+
+  /// Экономия батареи: меньше кадров в анимациях.
+  bool get saver => _prefs.getBool('saver') ?? false;
+  set saver(bool v) => _prefs.setBool('saver', v);
+
+  bool get introSeen => _prefs.getBool('intro') ?? false;
+  set introSeen(bool v) => _prefs.setBool('intro', v);
+
+  String? get lastDeviceId => _prefs.getString('lastDevice');
+  set lastDeviceId(String? v) {
+    if (v == lastDeviceId) return;
+    // Позже, а не прямо сейчас — чтобы не мешать перерисовке экрана.
+    Future<void>.microtask(() => rev.value++);
+    if (v == null) {
+      _prefs.remove('lastDevice');
+    } else {
+      _prefs.setString('lastDevice', v);
+    }
+  }
+
+  Device? get lastDevice {
+    final id = lastDeviceId;
+    for (final d in devices) {
+      if (d.id == id) return d;
+    }
+    return devices.isEmpty ? null : devices.first;
+  }
+
+  void log(String emoji, String text) {
+    final list = [HistoryItem(emoji, text, DateTime.now()), ...history.value];
+    history.value = list.length > 40 ? list.sublist(0, 40) : list;
+    _prefs.setString('history', jsonEncode(history.value.map((h) => h.toJson()).toList()));
+  }
+
+  void clearHistory() {
+    history.value = const [];
+    _prefs.remove('history');
+  }
+
+  bool isFavorite(String id) => favorites.value.contains(id);
+
+  void toggleFavorite(String id) {
+    final s = Set<String>.of(favorites.value);
+    if (!s.remove(id)) s.add(id);
+    favorites.value = s;
+    _prefs.setStringList('favorites', s.toList());
+  }
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
@@ -132,9 +204,20 @@ class Storage {
           ..addAll(list.map((e) => Device.fromJson(e as Map<String, dynamic>)));
       } catch (_) {}
     }
+    try {
+      final h = _prefs.getString('history');
+      if (h != null) {
+        history.value = [for (final e in jsonDecode(h) as List) HistoryItem.fromJson(Map<String, dynamic>.from(e as Map))];
+      }
+    } catch (_) {}
+    favorites.value = (_prefs.getStringList('favorites') ?? const <String>[]).toSet();
   }
 
+  /// Меняется при любом изменении списка устройств — экраны обновляются сами.
+  final ValueNotifier<int> rev = ValueNotifier<int>(0);
+
   Future<void> save() async {
+    rev.value++;
     await _prefs.setString('devices', jsonEncode(devices.map((d) => d.toJson()).toList()));
   }
 

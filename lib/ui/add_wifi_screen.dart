@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../util/scanner.dart';
+import 'bt_setup_screen.dart';
+import 'ir_setup_screen.dart';
 import 'kit.dart';
 
 class AddWifiScreen extends StatefulWidget {
@@ -46,7 +48,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
   Future<void> _pickType(NetHost h) async {
     final t = await showModalBottomSheet<DeviceType>(
       context: context,
-      backgroundColor: Pal.card,
+      backgroundColor: Pal.sheet,
       builder: (c) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -63,6 +65,18 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
       ),
     );
     if (t != null) await _finish(h.ip, t, h.name ?? h.label);
+  }
+
+  Future<void> _push(Widget screen) async {
+    final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => screen));
+    if (d != null && mounted) Navigator.pop(context, d);
+  }
+
+  Widget _way(String emoji, String title, String sub, List<Color> colors, VoidCallback onTap) {
+    return SizedBox(
+      height: 78,
+      child: BigTile(emoji: emoji, title: title, subtitle: sub, colors: colors, onTap: onTap),
+    );
   }
 
   Future<void> _autoDetect() async {
@@ -94,11 +108,11 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('📡 Поиск в Wi-Fi')),
+      appBar: AppBar(title: const Text('Подключить')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          const Text('Телефон и техника должны быть в одной Wi-Fi сети.',
+          const Text('Ищу телевизоры, проекторы и телефоны рядом. Нажми на найденное — и готово.',
               style: TextStyle(color: Pal.muted)),
           ValueListenableBuilder<String>(
             valueListenable: _net.summary,
@@ -114,15 +128,24 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
             valueListenable: _net.progress,
             builder: (context, p, _) {
               if (p == null) return const SizedBox();
-              return Box(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              return Glass(
+                child: Row(
                   children: [
-                    Text('Ищу… ${(p * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(value: p, minHeight: 8),
+                    const SizedBox(width: 64, height: 64, child: Radar()),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('Ищу рядом… ${(p * 100).round()}%',
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                          const SizedBox(height: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(value: p, minHeight: 7),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -217,6 +240,14 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
               );
             },
           ),
+          const SectionTitle('Другие способы'),
+          _way('🔴', 'ИК-пульт', 'Как обычный пульт, без Wi-Fi', Pal.gIr, () => _push(const IrSetupScreen())),
+          const SizedBox(height: 10),
+          _way('🔵', 'Bluetooth', 'Пульт и клавиатура для ТВ и телефонов', Pal.gBt, () => _push(const BtSetupScreen())),
+          const SizedBox(height: 10),
+          _way('📱', 'Телефон друга', 'Друг нажимает «Принять» в Пульте — и он появится выше', Pal.gPhone, () {
+            snack(context, 'На телефоне друга: Пульт → «📲 Принять». Потом нажми «Искать снова».');
+          }),
           const SectionTitle('Добавить вручную по IP'),
           const Text('IP есть в настройках телевизора/проектора: Сеть → Состояние сети.',
               style: TextStyle(color: Pal.muted, fontSize: 13)),
@@ -258,4 +289,57 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
       ),
     );
   }
+}
+
+/// Анимация «радар» — крутится только пока идёт поиск.
+class Radar extends StatefulWidget {
+  const Radar({super.key});
+
+  @override
+  State<Radar> createState() => _RadarState();
+}
+
+class _RadarState extends State<Radar> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))
+    ..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) => CustomPaint(painter: _RadarPainter(_c.value)),
+    );
+  }
+}
+
+class _RadarPainter extends CustomPainter {
+  _RadarPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final maxR = size.shortestSide / 2;
+    for (var i = 0; i < 3; i++) {
+      final p = (t + i / 3) % 1.0;
+      canvas.drawCircle(
+        center,
+        maxR * p,
+        Paint()
+          ..color = Color.fromARGB(((1 - p) * 200).round(), 139, 92, 246)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    }
+    canvas.drawCircle(center, 7, Paint()..color = const Color(0xFFC4B5FD));
+  }
+
+  @override
+  bool shouldRepaint(covariant _RadarPainter old) => old.t != t;
 }

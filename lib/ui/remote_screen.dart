@@ -21,18 +21,38 @@ class RemoteScreen extends StatefulWidget {
 
 class _RemoteScreenState extends State<RemoteScreen> {
   late final RemoteDriver _driver = createDriver(widget.device);
-  late final FunRunner _runner = FunRunner(_driver);
+  late final FunRunner _runner = FunRunner(_driver)
+    ..onStart = (t) => Storage.instance.log(t.emoji, '${t.title} • ${widget.device.name}');
   final _codeCtrl = TextEditingController();
   bool _sendingCode = false;
+
+  ConnState? _prev;
 
   @override
   void initState() {
     super.initState();
+    Storage.instance.lastDeviceId = widget.device.id;
+    _driver.status.addListener(_onStatus);
     _driver.connect();
+  }
+
+  void _onStatus() {
+    final s = _driver.status.value.state;
+    if (s == _prev) return;
+    _prev = s;
+    if (s == ConnState.connected) {
+      Haptics.success();
+      Storage.instance.log('🔗', 'Подключено: ${widget.device.name}');
+    } else if (s == ConnState.error) {
+      Haptics.error();
+    } else if (s == ConnState.waitingApproval || s == ConnState.needCode) {
+      Haptics.medium();
+    }
   }
 
   @override
   void dispose() {
+    _driver.status.removeListener(_onStatus);
     _runner.dispose();
     _driver.dispose();
     _codeCtrl.dispose();

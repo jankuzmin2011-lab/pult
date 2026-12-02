@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../drivers/phone_driver.dart';
+import '../models.dart';
 import '../screen/animations.dart';
 import '../screen/pictures.dart';
 import '../screen/sounds.dart';
@@ -30,7 +31,14 @@ class _PhonePadState extends State<PhonePad> {
 
   Future<void> _p(String type, [String id = '']) async {
     final ok = await widget.driver.prank(type, id);
-    if (mounted && ok) snack(context, 'Отправлено 😈');
+    if (ok) {
+      Haptics.success();
+      Storage.instance.log('😈', '${id.isEmpty ? type : id} → ${widget.driver.device.name}');
+      if (mounted) snack(context, 'Отправлено 😈');
+    } else {
+      Haptics.error();
+      if (mounted) snack(context, 'Телефон друга не отвечает. Пусть откроет «📲 Принять».');
+    }
   }
 
   void _toggleAuto() {

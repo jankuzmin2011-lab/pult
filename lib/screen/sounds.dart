@@ -2,13 +2,83 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-const int _rate = 22050;
+const int _rate = 32000;
 
 class SoundFx {
   final String emoji;
   final String title;
   final List<double> Function() make;
-  const SoundFx(this.emoji, this.title, this.make);
+  final bool room; // лёгкое эхо комнаты
+  const SoundFx(this.emoji, this.title, this.make, {this.room = true});
+}
+
+final Map<String, Uint8List> _cache = <String, Uint8List>{};
+
+/// Готовый WAV (считается один раз, потом берётся из памяти — бережёт батарею).
+Uint8List cachedWav(SoundFx s) => _cache.putIfAbsent(s.title, () => toWav(master(s.make(), room: s.room)));
+
+/// «Мастеринг»: убираем щелчки, мягко насыщаем, добавляем лёгкое эхо и выравниваем громкость.
+List<double> master(List<double> input, {bool room = true}) {
+  final n = input.length;
+  if (n == 0) return input;
+  final x = List<double>.of(input);
+  // убрать постоянную составляющую
+  var prevX = 0.0;
+  var prevY = 0.0;
+  for (var i = 0; i < n; i++) {
+    final y = x[i] - prevX + 0.995 * prevY;
+    prevX = x[i];
+    prevY = y;
+    x[i] = y;
+  }
+  if (room) {
+    // Простой ревербератор Шрёдера: 4 гребёнки + 2 всепропускающих
+    final combs = [0.0297, 0.0371, 0.0411, 0.0437].map((d) => (d * _rate).round()).toList();
+    final wet = List<double>.filled(n, 0);
+    for (final d in combs) {
+      final buf = List<double>.filled(d, 0);
+      var idx = 0;
+      for (var i = 0; i < n; i++) {
+        final out = buf[idx];
+        buf[idx] = x[i] + out * 0.72;
+        idx = (idx + 1) % d;
+        wet[i] += out * 0.25;
+      }
+    }
+    for (final d in [(0.005 * _rate).round(), (0.0017 * _rate).round()]) {
+      final buf = List<double>.filled(d, 0);
+      var idx = 0;
+      for (var i = 0; i < n; i++) {
+        final b = buf[idx];
+        final y = -0.7 * wet[i] + b;
+        buf[idx] = wet[i] + 0.7 * y;
+        idx = (idx + 1) % d;
+        wet[i] = y;
+      }
+    }
+    for (var i = 0; i < n; i++) {
+      x[i] = x[i] * 0.88 + wet[i] * 0.16;
+    }
+  }
+  // мягкое насыщение и нормализация
+  var peak = 0.0;
+  for (var i = 0; i < n; i++) {
+    final v = x[i] * 1.4;
+    final e = math.exp(2 * v);
+    x[i] = (e - 1) / (e + 1); // tanh
+    final a = x[i].abs();
+    if (a > peak) peak = a;
+  }
+  final gain = peak > 0 ? 0.92 / peak : 1.0;
+  final fadeIn = math.min(n, (0.004 * _rate).round());
+  final fadeOut = math.min(n, (0.015 * _rate).round());
+  for (var i = 0; i < n; i++) {
+    var g = gain;
+    if (i < fadeIn) g *= i / fadeIn;
+    if (n - i < fadeOut) g *= (n - i) / fadeOut;
+    x[i] *= g;
+  }
+  return x;
 }
 
 Uint8List toWav(List<double> samples) {
@@ -178,7 +248,7 @@ List<double> _drumroll() {
 
 // ---------- Пердёж и другие смешные звуки ----------
 
-/// Синтез «пука»: низкий дребезжащий тон + шум, частота плавает.
+/// Синтез «пука»: щелчки-«хлопки» клапана с плавающей частотой → резонанс → шум воздуха.
 List<double> _fartCore({
   required double seconds,
   required double f0,
@@ -192,26 +262,55 @@ List<double> _fartCore({
   final rnd = math.Random(seed);
   final n = _n(seconds);
   final out = List<double>.filled(n, 0);
-  var phase = 0.0;
   var jitter = 0.0;
+  var jitterTarget = 0.0;
+  var nextPulse = 0.0;
+  var pulseStart = 0;
+  var pulseAmp = 0.0;
+  // полосовой фильтр (резонанс «тела»)
+  var b0 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0, a0 = 1.0;
+  var x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
   var noiseLp = 0.0;
   var lp = 0.0;
   var gate = 1.0;
+  var gateTarget = 1.0;
   for (var i = 0; i < n; i++) {
     final t = i / _rate;
     final pr = i / n;
-    if (i % 110 == 0) jitter = (rnd.nextDouble() - 0.5) * 0.35;
+    if (i % 256 == 0) {
+      jitterTarget = (rnd.nextDouble() - 0.5) * 0.45;
+      final f = (f0 + (f1 - f0) * pr) * (1 + jitter);
+      final fc = (f * 2.4).clamp(140.0, 520.0);
+      final w0 = 2 * math.pi * fc / _rate;
+      final alpha = math.sin(w0) / (2 * 1.3);
+      b0 = alpha;
+      b2 = -alpha;
+      a0 = 1 + alpha;
+      a1 = -2 * math.cos(w0);
+      a2 = 1 - alpha;
+      if (sputter > 0) gateTarget = rnd.nextDouble() < sputter ? 0.1 : 1.0;
+    }
+    jitter += (jitterTarget - jitter) * 0.002;
+    gate += (gateTarget - gate) * 0.01;
     final f = (f0 + (f1 - f0) * pr) * (1 + jitter);
-    phase += 2 * math.pi * f / _rate;
-    final buzz = math.sin(phase) + 0.7 * math.sin(2 * phase) + 0.45 * math.sin(3 * phase) + 0.3 * math.sin(4 * phase);
-    noiseLp += 0.08 * ((rnd.nextDouble() * 2 - 1) - noiseLp);
-    if (sputter > 0 && i % 300 == 0) gate = rnd.nextDouble() < sputter ? 0.15 : 1.0;
-    final flap = 0.55 + 0.45 * math.sin(2 * math.pi * (flutter + 6 * math.sin(t * 3)) * t);
+    if (i >= nextPulse) {
+      pulseStart = i;
+      pulseAmp = 0.55 + 0.45 * rnd.nextDouble();
+      nextPulse = i + _rate / f * (1 + (rnd.nextDouble() - 0.5) * 0.18);
+    }
+    final exc = pulseAmp * math.exp(-(i - pulseStart) / (_rate * 0.0022));
+    final y = (b0 * exc + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+    x2 = x1;
+    x1 = exc;
+    y2 = y1;
+    y1 = y;
+    noiseLp += 0.06 * ((rnd.nextDouble() * 2 - 1) - noiseLp);
+    final flap = 0.6 + 0.4 * math.sin(2 * math.pi * (flutter + 5 * math.sin(t * 2.7)) * t);
     var env = 1.0;
-    if (t < 0.03) env = t / 0.03;
-    if (pr > 0.75) env *= (1 - pr) / 0.25;
-    final v = (buzz * 0.32 + noiseLp * 3 * wet) * flap * env * gate;
-    lp += 0.3 * (v - lp);
+    if (t < 0.015) env = t / 0.015;
+    if (pr > 0.7) env *= (1 - pr) / 0.3;
+    final v = (y * 4.5 + exc * 0.25 + noiseLp * 2.5 * wet) * flap * env * gate;
+    lp += 0.35 * (v - lp);
     out[i] = (vol * lp).clamp(-1.0, 1.0).toDouble();
   }
   return out;
@@ -448,10 +547,10 @@ const List<SoundFx> soundFx = [
   SoundFx('⬆️', 'Свисток вверх', _slideUp),
   SoundFx('⬇️', 'Свисток вниз', _slideDown),
   SoundFx('❤️', 'Сердцебиение', _heartbeat),
-  SoundFx('📺', 'Шум помех', _staticNoise),
+  SoundFx('📺', 'Шум помех', _staticNoise, room: false),
   SoundFx('👻', 'Страшный звук', _spooky),
   SoundFx('🕰️', 'Тиканье часов', _tick),
-  SoundFx('🤬', 'Пииип (цензура)', _censor),
+  SoundFx('🤬', 'Пииип (цензура)', _censor, room: false),
   SoundFx('📯', 'Гудок', _horn),
   SoundFx('💧', 'Капли', _drip),
   SoundFx('😴', 'Храп', _snore),

@@ -1,5 +1,6 @@
 // Экран «Приколы на экран»: картинки, анимации, звуки, видео — на телевизор, проектор или телефон.
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../drivers/driver.dart';
+import '../models.dart';
 import '../ui/kit.dart';
 import '../util/phone.dart';
 import '../util/scanner.dart';
@@ -155,6 +157,8 @@ class _ShowScreenState extends State<ShowScreen> {
       } else {
         await _sendRemote(png, 'image/png');
         _status = 'На экране: $label ✅';
+        Haptics.success();
+        Storage.instance.log('🖼️', '$label → ${_target.name}');
       }
     } catch (e) {
       _status = '';
@@ -166,15 +170,17 @@ class _ShowScreenState extends State<ShowScreen> {
   Future<void> _sound(SoundFx s) async {
     setState(() => _busy = true);
     try {
-      final wav = toWav(s.make());
+      final wav = cachedWav(s);
       if (_target.kind == ScreenKind.phone) {
         final p = _player ??= AudioPlayer();
         await p.stop();
         await p.play(BytesSource(wav));
         _status = '🔊 Играет на телефоне: ${s.title}';
+        Storage.instance.log(s.emoji, s.title);
       } else {
         await _sendRemote(wav, 'audio/wav');
         _status = '🔊 Играет на экране: ${s.title}';
+        Storage.instance.log(s.emoji, '${s.title} → ${_target.name}');
       }
     } catch (e) {
       if (mounted) snack(context, _errorText(e));
@@ -340,34 +346,124 @@ class _ShowScreenState extends State<ShowScreen> {
     );
   }
 
-  Widget _tile(String emoji, String title, Color bg, VoidCallback onTap, {Color fg = Colors.white}) {
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: _busy
-            ? null
-            : () {
-                tap();
-                onTap();
-              },
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(emoji, style: const TextStyle(fontSize: 28)),
-              const SizedBox(height: 4),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w800)),
-            ],
+  Widget _tile(String emoji, String title, Color bg, VoidCallback onTap, {Color fg = Colors.white, String? fav}) {
+    final isFav = fav != null && Storage.instance.isFavorite(fav);
+    final hsl = HSLColor.fromColor(bg);
+    final dark = hsl.withLightness((hsl.lightness * 0.55).clamp(0.0, 1.0).toDouble()).toColor();
+    return Pressable(
+      scale: 0.92,
+      onTap: _busy ? null : onTap,
+      onLongPress: fav == null
+          ? null
+          : () {
+              Storage.instance.toggleFavorite(fav);
+              snack(context, Storage.instance.isFavorite(fav) ? '⭐ Добавлено в избранное' : 'Убрано из избранного');
+              setState(() {});
+            },
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: LinearGradient(
+            colors: [bg.withAlpha(bg.a < 0.5 ? (bg.a * 255).round() : 235), dark.withAlpha(bg.a < 0.5 ? (bg.a * 255).round() : 235)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
+          border: Border.all(color: const Color(0x2EFFFFFF)),
+        ),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(6),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(emoji, style: const TextStyle(fontSize: 28)),
+                    const SizedBox(height: 4),
+                    Text(title,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+            ),
+            if (isFav) const Positioned(top: 5, right: 6, child: Text('⭐', style: TextStyle(fontSize: 12))),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _picTile(PicFx p) => _tile(p.emoji, p.title, p.bg, () => _picture(p.title, p.make), fav: 'pic:${p.title}');
+
+  static final Map<String, Uint8List> _pngCache = <String, Uint8List>{};
+
+  Widget _textTile(Prank p) => _tile(
+        p.emoji,
+        p.text,
+        p.bg,
+        () => _picture(p.text, () async => _pngCache[p.text] ??= await renderCard(p)),
+        fg: p.fg,
+        fav: 'txt:${p.text}',
+      );
+
+  Widget _animTile(AnimFx a) => _tile(a.emoji, a.title, a.bg, () => _anim(a), fav: 'anim:${a.title}');
+
+  Widget _soundTile(SoundFx s, {bool fart = false}) =>
+      _tile(s.emoji, s.title, fart ? const Color(0xFF7C4A2D) : const Color(0xFF3B3F6B), () => _sound(s), fav: 'snd:${s.title}');
+
+  Widget _favTab() {
+    final favs = Storage.instance.favorites.value;
+    final tiles = <Widget>[
+      for (final p in [...specialPics, ...morePics])
+        if (favs.contains('pic:${p.title}')) _picTile(p),
+      for (final p in pranks)
+        if (favs.contains('txt:${p.text}')) _textTile(p),
+      for (final a in animations)
+        if (favs.contains('anim:${a.title}')) _animTile(a),
+      for (final s in fartFx)
+        if (favs.contains('snd:${s.title}')) _soundTile(s, fart: true),
+      for (final s in soundFx)
+        if (favs.contains('snd:${s.title}')) _soundTile(s),
+    ];
+    final rnd = math.Random();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+      children: [
+        SizedBox(
+          height: 84,
+          child: BigTile(
+            emoji: '🎲',
+            title: 'Случайный прикол',
+            subtitle: 'Не знаешь, что выбрать? Жми!',
+            colors: Pal.gFun,
+            onTap: () {
+              final all = [...specialPics, ...morePics];
+              switch (rnd.nextInt(3)) {
+                case 0:
+                  {
+                    final p = all[rnd.nextInt(all.length)];
+                    _picture(p.title, p.make);
+                  }
+                case 1:
+                  _anim(animations[rnd.nextInt(animations.length)]);
+                default:
+                  _sound(fartFx[rnd.nextInt(fartFx.length)]);
+              }
+            },
+          ),
+        ),
+        const SectionTitle('⭐ Избранное'),
+        if (tiles.isEmpty)
+          const Box(
+            child: Text('Пока пусто. Удерживай палец на любом прикол — и он появится здесь.',
+                style: TextStyle(color: Pal.muted)),
+          )
+        else
+          _grid(tiles),
+      ],
     );
   }
 
@@ -386,12 +482,11 @@ class _ShowScreenState extends State<ShowScreen> {
         children: [
           const SectionTitle('🤯 Обманки для проектора и ТВ'),
           _grid([
-            for (final p in [...specialPics, ...morePics]) _tile(p.emoji, p.title, p.bg, () => _picture(p.title, p.make)),
+            for (final p in [...specialPics, ...morePics]) _picTile(p),
           ]),
           const SectionTitle('😄 Надписи'),
           _grid([
-            for (final p in pranks)
-              _tile(p.emoji, p.text, p.bg, () => _picture(p.text, () => renderCard(p)), fg: p.fg),
+            for (final p in pranks) _textTile(p),
           ]),
         ],
       );
@@ -402,7 +497,7 @@ class _ShowScreenState extends State<ShowScreen> {
           const SizedBox(height: 8),
           const Text('Анимации показываются на весь экран телефона. Включи трансляцию экрана — и они на проекторе.',
               style: TextStyle(color: Pal.muted)),
-          _grid([for (final a in animations) _tile(a.emoji, a.title, a.bg, () => _anim(a))]),
+          _grid([for (final a in animations) _animTile(a)]),
         ],
       );
 
@@ -417,9 +512,9 @@ class _ShowScreenState extends State<ShowScreen> {
             style: const TextStyle(color: Pal.muted),
           ),
           const SectionTitle('💨 Пердёж'),
-          _grid([for (final s in fartFx) _tile(s.emoji, s.title, const Color(0xFF5D4037), () => _sound(s))]),
+          _grid([for (final s in fartFx) _soundTile(s, fart: true)]),
           const SectionTitle('🎵 Остальные звуки'),
-          _grid([for (final s in soundFx) _tile(s.emoji, s.title, Pal.card2, () => _sound(s))]),
+          _grid([for (final s in soundFx) _soundTile(s)]),
         ],
       );
 
@@ -439,25 +534,43 @@ class _ShowScreenState extends State<ShowScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('😂 Приколы на экран'),
-          bottom: const TabBar(
+          title: const Text('Приколы', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 26)),
+          centerTitle: false,
+          bottom: TabBar(
             isScrollable: true,
-            tabs: [Tab(text: 'Картинки'), Tab(text: 'Анимации'), Tab(text: 'Звуки 💨'), Tab(text: 'Своё')],
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: const LinearGradient(colors: Pal.gFun),
+            ),
+            labelColor: Colors.white,
+            unselectedLabelColor: Pal.muted,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+            onTap: (_) => Haptics.select(),
+            tabs: const [
+              Tab(text: '  ⭐ Лучшее  '),
+              Tab(text: '  🖼️ Картинки  '),
+              Tab(text: '  ✨ Анимации  '),
+              Tab(text: '  💨 Звуки  '),
+              Tab(text: '  📷 Своё  '),
+            ],
           ),
         ),
         body: Column(
           children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: _targetPicker()),
             if (_busy) const LinearProgressIndicator(),
-            Expanded(child: TabBarView(children: [_picturesTab(), _animTab(), _soundsTab(), _ownTab()])),
+            Expanded(child: TabBarView(children: [_favTab(), _picturesTab(), _animTab(), _soundsTab(), _ownTab()])),
             SafeArea(
               top: false,
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                color: Pal.card,
+                color: Pal.sheet,
                 child: Row(
                   children: [
                     Expanded(

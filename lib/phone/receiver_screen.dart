@@ -91,7 +91,7 @@ class _ReceiverScreenState extends State<ReceiverScreen> {
           final s = soundById(c.id);
           if (s != null) {
             await _audio.stop();
-            await _audio.play(BytesSource(toWav(s.make())));
+            await _audio.play(BytesSource(cachedWav(s)));
           }
         }
       case 'pic':

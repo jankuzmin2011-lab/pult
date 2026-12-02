@@ -35,15 +35,21 @@ class FunRunner {
     } catch (_) {}
   }
 
-  /// Пауза; false — если прикол остановили.
+  /// Пауза; false — если прикол остановили. Без постоянного опроса — бережёт батарею.
   Future<bool> pause(int ms, int token) async {
-    final end = DateTime.now().add(Duration(milliseconds: ms));
-    while (DateTime.now().isBefore(end)) {
-      if (token != _run) return false;
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-    }
-    return token == _run;
+    if (token != _run) return false;
+    final c = Completer<bool>();
+    final timer = Timer(Duration(milliseconds: ms), () {
+      if (!c.isCompleted) c.complete(true);
+    });
+    final w = (c, timer);
+    _waiters.add(w);
+    final ok = await c.future;
+    _waiters.remove(w);
+    return ok && token == _run;
   }
+
+  final Set<(Completer<bool>, Timer)> _waiters = <(Completer<bool>, Timer)>{};
 
   int _token = 0;
   int get token => _token;
@@ -53,15 +59,24 @@ class FunRunner {
     final my = ++_run;
     _token = my;
     running.value = t.title;
+    onStart?.call(t);
     try {
       await t.body(this);
     } catch (_) {}
     if (_run == my) running.value = null;
   }
 
+  /// Вызывается при запуске прикола (для истории).
+  void Function(FunTrick t)? onStart;
+
   void stop() {
     _run++;
     running.value = null;
+    for (final w in _waiters.toList()) {
+      w.$2.cancel();
+      if (!w.$1.isCompleted) w.$1.complete(false);
+    }
+    _waiters.clear();
   }
 
   void setSleep(int minutes) {

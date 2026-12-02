@@ -3,6 +3,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../models.dart';
 import 'package:flutter/scheduler.dart';
 
 class AnimState {
@@ -493,7 +495,12 @@ class _AnimViewState extends State<AnimView> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((d) => setState(() => _t = d.inMicroseconds / 1e6))..start();
+    // Ограничение кадров: 30 к/с (20 в режиме экономии) — меньше нагрев и расход батареи.
+    final step = Storage.instance.saver ? 1 / 20 : 1 / 30;
+    _ticker = createTicker((d) {
+      final t = d.inMicroseconds / 1e6;
+      if (t - _t >= step) setState(() => _t = t);
+    })..start();
   }
 
   @override
