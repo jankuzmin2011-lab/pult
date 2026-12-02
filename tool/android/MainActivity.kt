@@ -227,9 +227,25 @@ class MainActivity : FlutterActivity() {
                 }
                 "openApp" -> {
                     val pkg = call.argument<String>("package") ?: ""
+                    val match = (call.argument<String>("match") ?: "").lowercase()
                     try {
-                        val i = packageManager.getLaunchIntentForPackage(pkg)
+                        var i = packageManager.getLaunchIntentForPackage(pkg)
+                        if (i == null && match.isNotEmpty()) {
+                            // Ищем среди всех приложений по имени пакета или названию.
+                            val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                            @Suppress("DEPRECATION")
+                            val list = packageManager.queryIntentActivities(q, 0)
+                            for (r in list) {
+                                val p = r.activityInfo.packageName
+                                val label = r.loadLabel(packageManager).toString().lowercase()
+                                if (p.lowercase().contains(match) || label.contains(match)) {
+                                    i = packageManager.getLaunchIntentForPackage(p)
+                                    if (i != null) break
+                                }
+                            }
+                        }
                         if (i != null) {
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             startActivity(i)
                             result.success(true)
                         } else {

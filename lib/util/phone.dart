@@ -41,9 +41,9 @@ class Phone {
   }
 
   /// Открывает приложение по имени пакета (например, Epson iProjection).
-  static Future<bool> openApp(String package) async {
+  static Future<bool> openApp(String package, {String match = ''}) async {
     try {
-      return (await _ch.invokeMethod<bool>('openApp', {'package': package})) ?? false;
+      return (await _ch.invokeMethod<bool>('openApp', {'package': package, 'match': match})) ?? false;
     } catch (_) {
       return false;
     }

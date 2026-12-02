@@ -48,6 +48,19 @@ void _patchAndroid() {
     s = s.replaceFirst('<application', '<application\n        android:usesCleartextTraffic="true"');
   }
   s = s.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Пульт"');
+  // Android 11+: без этого телефон «не видит» другие приложения (Epson iProjection).
+  if (!s.contains('com.epson.iprojection')) {
+    s = s.replaceFirst(
+        '</manifest>',
+        '    <queries>\n'
+            '        <package android:name="com.epson.iprojection" />\n'
+            '        <intent>\n'
+            '            <action android:name="android.intent.action.MAIN" />\n'
+            '            <category android:name="android.intent.category.LAUNCHER" />\n'
+            '        </intent>\n'
+            '    </queries>\n'
+            '</manifest>');
+  }
   // Настоящее «жидкое стекло»: Impeller + Flutter GPU.
   if (!s.contains('EnableFlutterGPU')) {
     s = s.replaceFirst(

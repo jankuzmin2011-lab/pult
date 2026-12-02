@@ -326,27 +326,18 @@ class _ShowScreenState extends State<ShowScreen> {
               '«Трансляция»/«投屏» в шторке Xiaomi или кабель HDMI.',
               style: T.sub,
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      final ok = await Phone.openApp('com.epson.iprojection');
-                      if (!ok && mounted) snack(context, 'Приложение Epson iProjection не установлено.');
-                    },
-                    child: const Text('Epson iProjection', maxLines: 1),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: Phone.openCastSettings,
-                    child: const Text('Трансляция экрана', maxLines: 1),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 12),
+            WideBtn(
+              text: 'Открыть Epson iProjection',
+              icon: Icons.cast_connected_rounded,
+              color: Pal.accent,
+              onTap: () async {
+                final ok = await Phone.openApp('com.epson.iprojection', match: 'iprojection');
+                if (!ok && mounted) snack(context, 'Не получилось открыть iProjection. Откройте его вручную.');
+              },
             ),
+            const SizedBox(height: 8),
+            WideBtn(text: 'Трансляция экрана Xiaomi', icon: Icons.screen_share_rounded, onTap: Phone.openCastSettings),
           ],
         ],
       ),
