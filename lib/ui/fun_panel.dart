@@ -39,7 +39,7 @@ class FunPanel extends StatelessWidget {
           child: BigTile(
             emoji: '🖼️',
             title: 'Картинки и звуки на экран',
-            subtitle: 'Фото, надписи, «Нет сигнала», «разбитый экран», сирена и другое',
+            subtitle: 'Фото, надписи, звуки',
             colors: Pal.gFun,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => ShowScreen(preferIp: ip.isEmpty ? null : ip)),
@@ -71,7 +71,7 @@ class FunPanel extends StatelessWidget {
           },
         ),
         if (extras.isNotEmpty) ...[
-          const SectionTitle('Особые функции этого устройства'),
+          const SectionTitle('Функции устройства'),
           Group(children: [
             for (final a in extras) Cell(emoji: a.emoji, title: a.title, onTap: () => _extra(context, a)),
           ]),
@@ -79,29 +79,27 @@ class FunPanel extends StatelessWidget {
         if (tricks.isNotEmpty) ...[
           const SectionTitle('Приколы с пультом'),
           GridView.count(
-            crossAxisCount: 2,
+            crossAxisCount: 3,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.2,
             children: [
               for (final t in tricks)
                 Box(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(8),
                   onTap: () => runner.start(t),
+                  onLongPress: () => snack(context, t.about),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(t.emoji, style: const TextStyle(fontSize: 26)),
+                      Text(t.emoji, style: const TextStyle(fontSize: 28)),
                       const SizedBox(height: 6),
-                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                      const SizedBox(height: 2),
-                      Expanded(
-                        child: Text(t.about,
-                            overflow: TextOverflow.fade,
-                            style: const TextStyle(fontSize: 11.5, color: Pal.muted)),
-                      ),
+                      Text(t.title,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                     ],
                   ),
                 ),
@@ -119,7 +117,7 @@ class FunPanel extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text('Выключится в ${t.format(context)} (держи приложение открытым)',
+                        child: Text('Выключится в ${t.format(context)}',
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                       ),
                       TextButton(onPressed: runner.cancelSleep, child: const Text('Отменить')),
@@ -147,10 +145,6 @@ class FunPanel extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 14),
-        const Text(
-          'Шутите по-доброму. Прикол «Призрак» работает, пока открыт этот экран.',
-          style: T.caption,
-        ),
       ],
     );
   }

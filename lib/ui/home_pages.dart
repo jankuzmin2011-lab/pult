@@ -373,7 +373,6 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
                 actions: [GlassIconButton(icon: Icons.add_rounded, onTap: () => connectFlow(context))],
               ),
             ),
-            _intro(),
             const SizedBox(height: 14),
             _cardsCarousel(),
             Padding(
@@ -427,10 +426,9 @@ class _EmptyHero extends StatelessWidget {
         children: [
           const Icon(Icons.settings_remote_rounded, color: Colors.white, size: 30),
           const Spacer(),
-          const Text('Подключите первое устройство',
+          const Text('Добавьте устройство',
               style: TextStyle(fontFamily: 'InterDisplay', fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: -0.5)),
           const SizedBox(height: 4),
-          const Text('Телевизор, проектор или телефон друга', style: TextStyle(color: Color(0xB3FFFFFF))),
           const SizedBox(height: 14),
           Pressable(
             onTap: onConnect,
@@ -659,7 +657,7 @@ class _DevicesPageState extends State<DevicesPage> with _DevicesListener<Devices
           ),
           const SizedBox(height: 14),
           if (list.isEmpty)
-            const Glass(child: Text('Нажмите «+» — Пульт сам найдёт технику рядом.', style: T.sub))
+            const SizedBox()
           else
             Group(children: [
               for (final d in list)
@@ -718,7 +716,7 @@ class MorePage extends StatefulWidget {
 class _MorePageState extends State<MorePage> {
   final Storage _s = Storage.instance;
 
-  Widget _switch(IconData icon, Color color, String title, String sub, bool value, ValueChanged<bool> onChanged) {
+  Widget _switch(IconData icon, Color color, String title, String? sub, bool value, ValueChanged<bool> onChanged) {
     return Cell(
       icon: icon,
       color: color,
@@ -754,8 +752,7 @@ class _MorePageState extends State<MorePage> {
             Cell(
               icon: Icons.phonelink_ring_rounded,
               color: Pal.green,
-              title: 'Принимать приколы',
-              subtitle: 'Включите на телефоне друга — и присылайте ему звуки и картинки',
+              title: 'Режим «Принимать приколы»',
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen())),
             ),
             Cell(
@@ -763,8 +760,7 @@ class _MorePageState extends State<MorePage> {
                 color: Pal.accent,
                 child: SizedBox(width: 21, height: 21, child: CustomPaint(painter: ProjectorGlyph(Pal.accentLight))),
               ),
-              title: 'Проектор Epson',
-              subtitle: 'Проверка подключения и что включить в меню',
+              title: 'Настроить проектор Epson',
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EpsonSetupScreen())),
             ),
           ]),
@@ -785,20 +781,14 @@ class _MorePageState extends State<MorePage> {
                     },
                   ),
                 ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Живое — преломление и блики, как в iPhone. Простое — только размытие. '
-                  'Выкл. — обычные кнопки, меньше всего тратит батарею.',
-                  style: T.sub,
-                ),
               ],
             ),
           ),
           const SectionTitle('Настройки'),
           Group(children: [
-            _switch(Icons.vibration_rounded, Pal.purple, 'Вибро-отклик', 'Лёгкая вибрация при нажатиях', _s.haptics,
+            _switch(Icons.vibration_rounded, Pal.purple, 'Вибрация', null, _s.haptics,
                 (v) => _s.haptics = v),
-            _switch(Icons.battery_saver_rounded, Pal.yellow, 'Экономия батареи', 'Без стекла, анимации реже', _s.saver, (v) {
+            _switch(Icons.battery_saver_rounded, Pal.yellow, 'Экономия батареи', null, _s.saver, (v) {
               _s.saver = v;
               _restyle();
             }),
@@ -817,7 +807,7 @@ class _MorePageState extends State<MorePage> {
             ),
           ]),
           const SizedBox(height: 28),
-          const Center(child: Text('Пульт 6.0', style: T.caption)),
+          const Center(child: Text('Пульт 6.1', style: T.caption)),
         ],
       ),
     );

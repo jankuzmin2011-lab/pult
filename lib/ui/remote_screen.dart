@@ -72,7 +72,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
 
   Future<void> _askPassword() async {
     final pwd = await askText(context, 'Пароль проектора',
-        'Из меню проектора «Сеть» (Пароль монитора / PJLink)');
+        'Пароль');
     if (pwd == null) return;
     widget.device.extra['password'] = pwd;
     await Storage.instance.save();
@@ -174,6 +174,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
   }
 
   Widget _statusArea(ConnStatus s) {
+    if (s.state == ConnState.connected) return const SizedBox();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

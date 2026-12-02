@@ -143,10 +143,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(p != null ? 'Ищу рядом… ${(p * 100).round()}%' : 'Поиск в Wi-Fi', style: T.headline),
-                          const SizedBox(height: 3),
-                          const Text('Телевизоры, проекторы и телефоны в вашей сети. Нажмите на найденное — и готово.',
-                              style: T.sub),
+                          Text(p != null ? 'Ищу… ${(p * 100).round()}%' : 'Поиск в Wi-Fi', style: T.headline),
                           if (busy) ...[
                             const SizedBox(height: 10),
                             ClipRRect(
@@ -174,7 +171,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
             child: BigTile(
               emoji: '📽️',
               title: 'Проектор Epson',
-              subtitle: 'Пошаговое подключение и проверка',
+              subtitle: 'Подключить по шагам',
               colors: Pal.gWifi,
               onTap: () => _push(const EpsonSetupScreen()),
             ),
@@ -189,13 +186,12 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
                   Group(children: [for (final f in found) _foundCell(f)])
                 else if (!_net.scanning)
                   const Glass(
-                    child: Text(
-                      'Пока ничего не нашлось.\n'
-                      '• Включите телевизор или проектор.\n'
-                      '• Телефон должен быть в той же сети Wi-Fi.\n'
-                      '• Гостевая сеть или «изоляция клиентов» в роутере мешают поиску.\n'
-                      '• Нет Wi-Fi у техники? Используйте ИК-пульт ниже.',
-                      style: TextStyle(color: Pal.muted, height: 1.45),
+                    child: Row(
+                      children: [
+                        Icon(Icons.search_off_rounded, color: Pal.muted),
+                        SizedBox(width: 10),
+                        Text('Ничего не найдено', style: T.sub),
+                      ],
                     ),
                   )
                 else
@@ -235,27 +231,22 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
               icon: Icons.settings_remote_rounded,
               color: Pal.red,
               title: 'ИК-пульт',
-              subtitle: 'Телефон работает как обычный пульт, без Wi-Fi',
               onTap: () => _push(const IrSetupScreen()),
             ),
             Cell(
               icon: Icons.bluetooth_rounded,
               color: Pal.cyan,
               title: 'Bluetooth',
-              subtitle: 'Пульт и клавиатура для ТВ и телефонов',
               onTap: () => _push(const BtSetupScreen()),
             ),
             Cell(
               icon: Icons.phonelink_ring_rounded,
               color: Pal.green,
               title: 'Телефон друга',
-              subtitle: 'Друг открывает Пульт → «Принять». Он появится в «Найдено»',
               onTap: () => snack(context, 'На телефоне друга: Пульт → «Принять». Потом «Искать снова».'),
             ),
           ]),
           const SectionTitle('По IP-адресу'),
-          const Text('IP есть в настройках техники: «Сеть» → «Состояние сети».', style: T.sub),
-          const SizedBox(height: 10),
           TextField(
             controller: _ipCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -264,8 +255,6 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
           const SizedBox(height: 10),
           WideBtn(text: 'Определить автоматически', icon: Icons.auto_fix_high_rounded, onTap: _autoDetect),
           const SizedBox(height: 14),
-          const Text('Или выберите тип сами:', style: T.sub),
-          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,

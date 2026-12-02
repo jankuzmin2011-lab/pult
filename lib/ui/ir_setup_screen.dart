@@ -107,16 +107,10 @@ class _IrSetupScreenState extends State<IrSetupScreen> {
           if (_hasIr == false)
             const Box(
               color: Color(0xFF4A1B1B),
-              child: Text(
-                '⚠️ В этом телефоне не найден ИК-передатчик. ИК-пульт работает только на телефонах '
-                'с инфракрасным «глазком» (у Xiaomi, Redmi, POCO он обычно есть сверху).',
-              ),
+              child: Text('В этом телефоне нет ИК-передатчика'),
             )
           else
-            const Text(
-              'Работает как обычный пульт: направь верх телефона на технику. Интернет не нужен.',
-              style: TextStyle(color: Pal.muted),
-            ),
+            const SizedBox(),
           const SizedBox(height: 14),
           SegmentedButton<String>(
             segments: const [
@@ -206,7 +200,7 @@ class _IrSetupScreenState extends State<IrSetupScreen> {
               onTap: () => _open(b),
             ),
           const SizedBox(height: 12),
-          const Text('Коды пультов: открытая база Flipper-IRDB (CC0).', style: TextStyle(color: Pal.muted, fontSize: 11.5)),
+          const SizedBox(),
         ],
       ),
     );
@@ -253,10 +247,12 @@ class _IrTestScreenState extends State<IrTestScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          const Text(
-            'Направь телефон на технику и нажимай «Проверить». '
-            'Если она отреагировала — жми «Работает!».',
-            style: TextStyle(color: Pal.muted),
+          const Row(
+            children: [
+              Icon(Icons.settings_remote_rounded, color: Pal.muted, size: 18),
+              SizedBox(width: 8),
+              Text('Наведите телефон на технику', style: T.sub),
+            ],
           ),
           if (_remotes.isEmpty)
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
@@ -375,11 +371,12 @@ class _IrUniversalScreenState extends State<IrUniversalScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          const Text(
-            '1. Включи технику и направь на неё телефон.\n'
-            '2. Нажми «Старт» — телефон будет по очереди посылать коды выключения.\n'
-            '3. Как только техника выключится — сразу жми «Сработало!».',
-            style: TextStyle(fontSize: 15),
+          const Row(
+            children: [
+              Icon(Icons.settings_remote_rounded, color: Pal.muted, size: 18),
+              SizedBox(width: 8),
+              Expanded(child: Text('Наведите телефон. Выключилось — жмите «Сработало!»', style: T.sub)),
+            ],
           ),
           const SizedBox(height: 16),
           Box(

@@ -73,7 +73,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
         icon: ok ? Icons.check_rounded : Icons.close_rounded,
         color: ok ? Pal.green : Pal.red,
         title: title,
-        subtitle: sub,
+        subtitle: sub.isEmpty ? null : sub,
         chevron: false,
       );
 
@@ -83,9 +83,37 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
           child: Text('$n', style: const TextStyle(color: Pal.accentLight, fontWeight: FontWeight.w700, fontSize: 16)),
         ),
         title: title,
-        subtitle: text,
         chevron: false,
+        trailing: Pill(text, color: Pal.green),
       );
+
+  void _showSteps() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Pal.sheet,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('В меню проектора', style: T.title),
+              const SizedBox(height: 12),
+              Group(children: [
+                _step(1, 'Сеть → LAN / Wi-Fi', 'Вкл.'),
+                _step(2, 'Сеть → Другое → Связь команд', 'Совместимо'),
+                _step(3, 'Сеть → Другое → PJLink', 'Вкл.'),
+                _step(4, 'Расширенные → Режим ожидания', 'Связь вкл.'),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,30 +123,6 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
-          Glass(
-            child: Row(
-              children: [
-                const IconBadge(
-                  color: Pal.accent,
-                  size: 52,
-                  child: SizedBox(width: 28, height: 28, child: CustomPaint(painter: ProjectorGlyph(Pal.accentLight))),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text('Подключим за минуту', style: T.headline),
-                      SizedBox(height: 3),
-                      Text('Пульт сам пробует все способы Epson: ESC/VP.net, PJLink и веб-управление. '
-                          'Пароли по умолчанию тоже пробует сам.',
-                          style: T.sub),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
           ValueListenableBuilder<List<FoundDevice>>(
             valueListenable: _net.found,
             builder: (context, found, _) {
@@ -154,7 +158,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
                         child: Text(
                           prog != null
                               ? 'Ищу…'
-                              : 'Проектор не нашёлся сам. Введите его IP-адрес ниже — я проверю, что мешает.',
+                              : 'Не найден — введите IP ниже',
                           style: T.sub,
                         ),
                       ),
@@ -163,7 +167,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
               );
             },
           ),
-          const SectionTitle('Проверить по IP-адресу'),
+          const SectionTitle('По IP-адресу'),
           TextField(
             controller: _ip,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -180,9 +184,9 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
           if (p != null) ...[
             const SizedBox(height: 12),
             Group(children: [
-              _row('Управление ESC/VP.net', p.esc ? 'Порт 3629 открыт — больше всего функций' : 'Порт 3629 закрыт', p.esc),
-              _row('PJLink', p.pj ? 'Порт 4352 открыт' : 'Порт 4352 закрыт', p.pj),
-              _row('Веб-управление', p.web ? 'Порт 80 открыт' : 'Порт 80 закрыт', p.web),
+              _row('Управление Epson', '', p.esc),
+              _row('PJLink', '', p.pj),
+              _row('Веб', '', p.web),
             ]),
             if (_advice != null) ...[
               const SizedBox(height: 10),
@@ -196,23 +200,14 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
               onTap: () => _done(_checkedIp, 'Проектор Epson (.${_checkedIp.split('.').last})'),
             ),
           ],
-          const SectionTitle('Что включить в проекторе'),
-          Group(children: [
-            _step(1, 'Сеть', 'Меню → «Сеть»: включите Wi-Fi или кабель LAN. Для Wi-Fi выберите режим «Расширенный», не «Быстрый».'),
-            _step(2, 'Управление по сети',
-                '«Сеть» → «Настройки сети» → «Другое» (или «Управление проектором»): «Связь команд» → «Совместимо», «PJLink» → «Вкл.».'),
-            _step(3, 'Включение с телефона',
-                '«Расширенные» → «Режим ожидания» → «Связь вкл.». Иначе выключенный проектор не слышит телефон.'),
-            _step(4, 'Где IP-адрес', '«Сеть» → «Сетевые настройки» или источник «LAN» на пульте — там написан адрес.'),
-            _step(5, 'Пароль', 'Если задан «Пароль монитора» или пароль PJLink, Пульт его спросит. Пустой и «admin» он пробует сам.'),
-          ]),
-          const SectionTitle('Нет сети у проектора?'),
+          const SizedBox(height: 18),
+          WideBtn(text: 'Что включить в проекторе', icon: Icons.checklist_rounded, onTap: _showSteps),
+          const SectionTitle('Без сети'),
           Group(children: [
             Cell(
               icon: Icons.settings_remote_rounded,
               color: Pal.red,
               title: 'ИК-пульт',
-              subtitle: 'У Xiaomi есть ИК-передатчик: телефон работает как родной пульт Epson',
               onTap: () async {
                 final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => const IrSetupScreen()));
                 if (d != null && context.mounted) Navigator.pop(context, d);

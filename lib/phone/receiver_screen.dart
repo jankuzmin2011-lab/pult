@@ -190,16 +190,10 @@ class _ReceiverScreenState extends State<ReceiverScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Имя этого телефона: ${_rx.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(_rx.name, style: T.headline),
                 if (_ip.isNotEmpty) Text('Адрес: $_ip', style: const TextStyle(color: Pal.muted)),
                 const SizedBox(height: 10),
-                const Text(
-                  'Как это работает:\n'
-                  '1. Оба телефона в одной Wi-Fi сети.\n'
-                  '2. На другом телефоне: Пульт → «📡 Wi-Fi» — там появится этот телефон.\n'
-                  '3. Не закрывай этот экран — сюда будут приходить пуки, картинки, вибрация и фонарик 😄\n\n'
-                  'Двойное нажатие по прикол-экрану — убрать его.',
-                ),
+                const Text('Готов принимать приколы. Не закрывайте этот экран.', style: T.sub),
               ],
             ),
           ),

@@ -156,7 +156,7 @@ class _ShowScreenState extends State<ShowScreen> {
         if (mounted) {
           await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FullscreenScreen(image: png)));
         }
-        _status = 'Показано на телефоне: $label';
+        _status = '';
       } else {
         await _sendRemote(png, 'image/png');
         _status = 'На экране: $label ✅';
@@ -273,7 +273,7 @@ class _ShowScreenState extends State<ShowScreen> {
       } else if (t.kind == ScreenKind.dlna) {
         await dlnaStop(t.dlna!);
       }
-      if (mounted) setState(() => _status = 'Остановлено.');
+      if (mounted) setState(() => _status = '');
     } catch (e) {
       if (mounted) snack(context, _errorText(e));
     }
@@ -281,65 +281,103 @@ class _ShowScreenState extends State<ShowScreen> {
 
   // ---------- Внешний вид ----------
 
-  Widget _targetPicker() {
+  String _short(ScreenTarget t) => t.kind == ScreenKind.phone ? 'Телефон' : t.name;
+
+  Widget _targetButton() {
     final phone = _target.kind == ScreenKind.phone;
-    return Box(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Pressable(
+      onTap: _targetSheet,
+      scale: 0.94,
+      child: GlassShape(
+        radius: 20,
+        height: 40,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Куда показать', style: T.headline),
-              const Spacer(),
-              ValueListenableBuilder<double?>(
-                valueListenable: _net.progress,
-                builder: (context, p, _) => (p != null || _dlnaSearching)
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : TextButton(onPressed: _scan, child: const Text('Искать')),
+              Icon(phone ? Icons.smartphone_rounded : Icons.cast_rounded, size: 18, color: Pal.accentLight),
+              const SizedBox(width: 7),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 130),
+                child: Text(_short(_target),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
               ),
+              const Icon(Icons.expand_more_rounded, size: 20, color: Pal.muted),
             ],
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final t in _targets)
-                ChoiceChip(
-                  label: Text(t.kind == ScreenKind.phone
-                      ? t.name
-                      : '${t.name} · ${t.kind == ScreenKind.cast ? 'Cast' : 'DLNA'}'),
-                  selected: identical(_target, t),
-                  showCheckmark: false,
-                  onSelected: (_) {
-                    Haptics.select();
-                    setState(() => _target = t);
-                  },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _targetSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Pal.sheet,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (c) => StatefulBuilder(
+        builder: (c, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(3))),
                 ),
-            ],
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Куда показать', style: T.title)),
+                    if (_net.progress.value != null || _dlnaSearching)
+                      const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    else
+                      IconButton(
+                        onPressed: () {
+                          _scan();
+                          setSheet(() {});
+                        },
+                        icon: const Icon(Icons.refresh_rounded, color: Pal.muted),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Group(children: [
+                  for (final t in _targets)
+                    Cell(
+                      icon: t.kind == ScreenKind.phone ? Icons.smartphone_rounded : Icons.cast_rounded,
+                      color: t.kind == ScreenKind.phone ? Pal.green : Pal.accent,
+                      title: t.kind == ScreenKind.phone ? 'Этот телефон' : t.name,
+                      chevron: false,
+                      trailing: identical(_target, t) ? const Icon(Icons.check_rounded, color: Pal.accentLight) : null,
+                      onTap: () {
+                        setState(() => _target = t);
+                        Navigator.pop(c);
+                      },
+                    ),
+                ]),
+                const SizedBox(height: 16),
+                const Text('Телефон → проектор', style: T.headline),
+                const SizedBox(height: 10),
+                pair(
+                  WideBtn(
+                    text: 'iProjection',
+                    icon: Icons.cast_connected_rounded,
+                    color: Pal.accent,
+                    onTap: () async {
+                      final ok = await Phone.openApp('com.epson.iprojection', match: 'iprojection');
+                      if (!ok && mounted) snack(context, 'iProjection не открылся');
+                    },
+                  ),
+                  WideBtn(text: 'Трансляция', icon: Icons.screen_share_rounded, onTap: Phone.openCastSettings),
+                ),
+              ],
+            ),
           ),
-          if (phone) ...[
-            const SizedBox(height: 8),
-            const Text(
-              'Прикол откроется на весь экран телефона. Чтобы он был на проекторе или телевизоре — '
-              'включите трансляцию экрана: Epson iProjection («Зеркальное отображение»), '
-              '«Трансляция»/«投屏» в шторке Xiaomi или кабель HDMI.',
-              style: T.sub,
-            ),
-            const SizedBox(height: 12),
-            WideBtn(
-              text: 'Открыть Epson iProjection',
-              icon: Icons.cast_connected_rounded,
-              color: Pal.accent,
-              onTap: () async {
-                final ok = await Phone.openApp('com.epson.iprojection', match: 'iprojection');
-                if (!ok && mounted) snack(context, 'Не получилось открыть iProjection. Откройте его вручную.');
-              },
-            ),
-            const SizedBox(height: 8),
-            WideBtn(text: 'Трансляция экрана Xiaomi', icon: Icons.screen_share_rounded, onTap: Phone.openCastSettings),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -424,14 +462,14 @@ class _ShowScreenState extends State<ShowScreen> {
     ];
     final rnd = math.Random();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, _bottomPad),
       children: [
         SizedBox(
           height: 84,
           child: BigTile(
             emoji: '🎲',
             title: 'Случайный прикол',
-            subtitle: 'Не знаешь, что выбрать? Жми!',
+            subtitle: 'Картинка, анимация или звук',
             colors: Pal.gFun,
             onTap: () {
               final all = [...specialPics, ...morePics];
@@ -451,9 +489,14 @@ class _ShowScreenState extends State<ShowScreen> {
         ),
         const SectionTitle('Избранное'),
         if (tiles.isEmpty)
-          const Box(
-            child: Text('Пока пусто. Удерживай палец на любом прикол — и он появится здесь.',
-                style: TextStyle(color: Pal.muted)),
+          const Glass(
+            child: Row(
+              children: [
+                Icon(Icons.star_outline_rounded, color: Pal.yellow),
+                SizedBox(width: 10),
+                Expanded(child: Text('Удерживайте прикол — он появится здесь', style: T.sub)),
+              ],
+            ),
           )
         else
           _grid(tiles),
@@ -472,7 +515,7 @@ class _ShowScreenState extends State<ShowScreen> {
       );
 
   Widget _picturesTab() => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, _bottomPad),
         children: [
           const SectionTitle('🤯 Обманки для проектора и ТВ'),
           _grid([
@@ -486,25 +529,15 @@ class _ShowScreenState extends State<ShowScreen> {
       );
 
   Widget _animTab() => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, _bottomPad),
         children: [
-          const SizedBox(height: 8),
-          const Text('Анимации показываются на весь экран телефона. Включи трансляцию экрана — и они на проекторе.',
-              style: TextStyle(color: Pal.muted)),
           _grid([for (final a in animations) _animTile(a)]),
         ],
       );
 
   Widget _soundsTab() => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, _bottomPad),
         children: [
-          const SizedBox(height: 8),
-          Text(
-            _target.kind == ScreenKind.phone
-                ? '🔊 Звук играет из телефона (или через трансляцию — из проектора)'
-                : '🔊 Звук играет из динамиков выбранного экрана',
-            style: const TextStyle(color: Pal.muted),
-          ),
           const SectionTitle('💨 Пердёж'),
           _grid([for (final s in fartFx) _soundTile(s, fart: true)]),
           const SectionTitle('🎵 Остальные звуки'),
@@ -513,7 +546,7 @@ class _ShowScreenState extends State<ShowScreen> {
       );
 
   Widget _ownTab() => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, _bottomPad),
         children: [
           WideBtn(text: 'Фото из галереи', emoji: '📷', color: Pal.accent, onTap: _busy ? () {} : _photo),
           const SizedBox(height: 10),
@@ -525,8 +558,11 @@ class _ShowScreenState extends State<ShowScreen> {
         ],
       );
 
+  double get _bottomPad => widget.embedded ? 180 : 100;
+
   @override
   Widget build(BuildContext context) {
+    final playing = _busy || _status.isNotEmpty;
     return DefaultTabController(
       length: 5,
       child: Scaffold(
@@ -534,6 +570,7 @@ class _ShowScreenState extends State<ShowScreen> {
           title: const Text('Приколы', style: T.large),
           toolbarHeight: 64,
           centerTitle: false,
+          actions: [Padding(padding: const EdgeInsets.only(right: 14), child: GlassLayer(child: _targetButton()))],
           bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
@@ -557,31 +594,48 @@ class _ShowScreenState extends State<ShowScreen> {
             ],
           ),
         ),
-        body: Column(
+        body: Stack(
           children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: _targetPicker()),
-            if (_busy) const LinearProgressIndicator(),
-            Expanded(child: TabBarView(children: [_favTab(), _picturesTab(), _animTab(), _soundsTab(), _ownTab()])),
-            SafeArea(
-              top: false,
-              child: Container(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 96 : 8),
-                color: Colors.transparent,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(_status.isEmpty ? 'Выберите прикол' : _status,
-                          maxLines: 2, overflow: TextOverflow.ellipsis),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: _remove,
-                      icon: const Icon(Icons.stop_circle_outlined),
-                      label: const Text('Стоп'),
-                    ),
-                  ],
+            Positioned.fill(
+              child: TabBarView(children: [_favTab(), _picturesTab(), _animTab(), _soundsTab(), _ownTab()]),
+            ),
+            if (playing)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: (widget.embedded ? 96 : 16) + MediaQuery.of(context).padding.bottom,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                  decoration: BoxDecoration(
+                    color: Pal.surface3,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: Pal.line),
+                  ),
+                  child: Row(
+                    children: [
+                      if (_busy) ...[
+                        const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: Text(cleanTitle(_status.isEmpty ? 'Готовлю…' : _status),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500)),
+                      ),
+                      Pressable(
+                        onTap: () async {
+                          await _remove();
+                          if (mounted) setState(() => _status = '');
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(16)),
+                          child: const Text('Стоп', style: TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

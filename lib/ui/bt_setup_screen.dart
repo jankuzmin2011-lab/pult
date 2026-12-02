@@ -86,17 +86,6 @@ class _BtSetupScreenState extends State<BtSetupScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          const Box(
-            child: Text(
-              'Телефон станет Bluetooth-пультом и клавиатурой. Работает с Android TV, Xiaomi, '
-              'Google TV, многими Samsung и LG, приставками.\n\n'
-              '1. На телевизоре включи Bluetooth (Настройки → Пульты и аксессуары).\n'
-              '2. Нажми «Искать» и выбери телевизор.\n'
-              '3. Подтверди сопряжение на телевизоре.\n\n'
-              '📱 Можно подключиться и к телефону друга (Android или iPhone): '
-              'громкость, пауза/музыка, печать текста. Друг должен нажать «Подключить» у себя.',
-            ),
-          ),
           const SizedBox(height: 12),
           pair(
             WideBtn(text: _busy ? 'Ищу…' : 'Искать', emoji: '🔎', color: Pal.blue, onTap: _busy ? () {} : _search),
