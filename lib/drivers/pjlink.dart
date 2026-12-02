@@ -100,7 +100,7 @@ class _PjConn {
     final r = await lines.next();
     if (r.contains('ERRA')) {
       throw RemoteError(
-          'Нужен пароль PJLink. Удали проектор и добавь заново с паролем (он в сетевых настройках проектора).');
+          'Проектор просит пароль PJLink. Нажми «Ввести пароль».');
     }
     return r;
   }

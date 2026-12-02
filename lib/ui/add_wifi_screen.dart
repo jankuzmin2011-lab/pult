@@ -36,17 +36,49 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
   bool _added(String ip) => Storage.instance.devices.any((d) => d.ip == ip);
 
   Future<void> _finish(String ip, DeviceType type, String name) async {
-    final extra = <String, String>{};
-    if (type == DeviceType.projector || type == DeviceType.epson) {
-      final pwd = await askText(context, 'Пароль проектора (если есть)',
-          'Нет пароля — нажми «Отмена»');
-      if (pwd != null) extra['password'] = pwd;
-    }
     if (!mounted) return;
     Navigator.pop(
       context,
-      Device(id: DateTime.now().microsecondsSinceEpoch.toString(), name: name, ip: ip, type: type, extra: extra),
+      Device(id: DateTime.now().microsecondsSinceEpoch.toString(), name: name, ip: ip, type: type),
     );
+  }
+
+  Future<void> _pickType(NetHost h) async {
+    final t = await showModalBottomSheet<DeviceType>(
+      context: context,
+      backgroundColor: Pal.card,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Что это за устройство?\n${h.label} • ${h.ip}',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            for (final t in DeviceTypeText.wifiTypes)
+              ListTile(title: Text(t.title), onTap: () => Navigator.pop(c, t)),
+          ],
+        ),
+      ),
+    );
+    if (t != null) await _finish(h.ip, t, h.name ?? h.label);
+  }
+
+  Future<void> _autoDetect() async {
+    final ip = _ipCtrl.text.trim();
+    if (!RegExp(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$').hasMatch(ip)) {
+      snack(context, 'Адрес должен быть таким: 192.168.1.25');
+      return;
+    }
+    snack(context, 'Проверяю $ip…');
+    final d = await probeOne(ip);
+    if (!mounted) return;
+    if (d == null) {
+      snack(context, 'Не узнал устройство. Выбери тип ниже и нажми «Добавить».');
+      return;
+    }
+    await _finish(d.ip, d.type, d.name);
   }
 
   void _manual() {
@@ -68,6 +100,15 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
         children: [
           const Text('Телефон и техника должны быть в одной Wi-Fi сети.',
               style: TextStyle(color: Pal.muted)),
+          ValueListenableBuilder<String>(
+            valueListenable: _net.summary,
+            builder: (context, sum, _) => sum.isEmpty
+                ? const SizedBox()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(sum, style: const TextStyle(color: Pal.muted, fontSize: 12)),
+                  ),
+          ),
           const SizedBox(height: 12),
           ValueListenableBuilder<double?>(
             valueListenable: _net.progress,
@@ -134,7 +175,8 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
                       'Ничего не нашлось 🤔\n'
                       '• Включи телевизор или проектор.\n'
                       '• Проверь, что телефон в той же Wi-Fi сети.\n'
-                      '• У Epson включи в меню: Сеть → Управление по сети (и «Режим ожидания: Связь вкл.»).\n'
+                      '• Epson: в меню проектора «Сеть» включи управление по сети, а «Режим ожидания» — «Связь вкл.».\n'
+                      '• Если в роутере включена «изоляция клиентов» или это гостевая сеть — устройства не видят друг друга.\n'
                       '• Нет Wi-Fi у техники? Используй ИК-пульт или Bluetooth на главном экране.',
                     ),
                   ),
@@ -148,6 +190,33 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
             label: const Text('Искать снова'),
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           ),
+          ValueListenableBuilder<List<NetHost>>(
+            valueListenable: _net.hosts,
+            builder: (context, hosts, _) {
+              final known = _net.found.value.map((f) => f.ip).toSet();
+              final others = hosts.where((h) => !known.contains(h.ip)).toList();
+              if (others.isEmpty) return const SizedBox();
+              return Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text('🔎 Другие устройства в сети (${others.length})',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: const Text('Не узнал сам? Нажми и выбери, что это', style: TextStyle(fontSize: 12)),
+                  children: [
+                    for (final h in others)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.devices_other),
+                        title: Text(h.label),
+                        subtitle: Text('${h.ip} • порты: ${h.ports.join(', ')}', style: const TextStyle(fontSize: 11.5)),
+                        onTap: () => _pickType(h),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
           const SectionTitle('Добавить вручную по IP'),
           const Text('IP есть в настройках телевизора/проектора: Сеть → Состояние сети.',
               style: TextStyle(color: Pal.muted, fontSize: 13)),
@@ -157,7 +226,16 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: 'IP-адрес', hintText: '192.168.1.25'),
           ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _autoDetect,
+            icon: const Icon(Icons.auto_fix_high),
+            label: const Text('Определить автоматически'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+          ),
           const SizedBox(height: 12),
+          const Text('Или выбери тип сам:', style: TextStyle(color: Pal.muted)),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,

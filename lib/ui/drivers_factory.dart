@@ -5,8 +5,10 @@ import '../drivers/epson.dart';
 import '../drivers/ir_driver.dart';
 import '../drivers/lg.dart';
 import '../drivers/nec.dart';
+import '../drivers/phone_driver.dart';
 import '../drivers/pjlink.dart';
 import '../drivers/samsung.dart';
+import '../drivers/xiaomi.dart';
 import '../models.dart';
 
 RemoteDriver createDriver(Device d) {
@@ -27,5 +29,9 @@ RemoteDriver createDriver(Device d) {
       return IrDriver(d);
     case DeviceType.bt:
       return BtDriver(d);
+    case DeviceType.xiaomi:
+      return XiaomiDriver(d);
+    case DeviceType.phone:
+      return PhoneDriver(d);
   }
 }

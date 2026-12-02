@@ -351,6 +351,99 @@ void _noSignal(Canvas c, Size s, double t, AnimState st) {
   box.paint(c, Offset(st.a + 30, st.b + 20));
 }
 
+AnimPaint _floaters(List<String> emojis, Color bg, {int count = 14, double size = 70, bool spin = true}) {
+  return (c, s, t, st) {
+    _bg(c, s, bg);
+    if (!st.init) {
+      st.init = true;
+      for (var i = 0; i < count; i++) {
+        st.p.add([
+          st.rnd.nextDouble() * s.width,
+          st.rnd.nextDouble() * s.height,
+          (st.rnd.nextDouble() - 0.5) * 6,
+          (st.rnd.nextDouble() - 0.5) * 6,
+          st.rnd.nextDouble() * 6,
+          (i % emojis.length).toDouble(),
+        ]);
+      }
+    }
+    for (final q in st.p) {
+      q[0] += q[2];
+      q[1] += q[3];
+      if (q[0] < -size) q[0] = s.width;
+      if (q[0] > s.width) q[0] = -size;
+      if (q[1] < -size) q[1] = s.height;
+      if (q[1] > s.height) q[1] = -size;
+      c.save();
+      c.translate(q[0] + size / 2, q[1] + size / 2);
+      if (spin) c.rotate(t * 2 + q[4]);
+      final tp = _tp(emojis[q[5].toInt()], size, Colors.white);
+      tp.paint(c, Offset(-tp.width / 2, -tp.height / 2));
+      c.restore();
+    }
+  };
+}
+
+void _pixelsRun(Canvas c, Size s, double t, AnimState st) {
+  _bg(c, s, const Color(0xFF1565C0));
+  if (!st.init) {
+    st.init = true;
+    for (var i = 0; i < 300; i++) {
+      st.p.add([st.rnd.nextDouble() * s.width, st.rnd.nextDouble() * s.height * 0.5, 0, st.rnd.nextDouble() * 3]);
+    }
+  }
+  final colors = [Colors.red, Colors.yellow, Colors.green, Colors.white, Colors.cyan, Colors.purple];
+  final paint = Paint();
+  for (var i = 0; i < st.p.length; i++) {
+    final q = st.p[i];
+    if (t > q[3]) {
+      q[2] += 0.4;
+      q[1] += q[2];
+    }
+    if (q[1] > s.height - 14) q[1] = s.height - 14;
+    paint.color = colors[i % colors.length];
+    c.drawRect(Rect.fromLTWH(q[0], q[1], 14, 14), paint);
+  }
+  final tp = _tp('Пиксели убегают!', 54, Colors.white);
+  tp.paint(c, Offset((s.width - tp.width) / 2, 30));
+}
+
+void _yawn(Canvas c, Size s, double t, AnimState st) {
+  _bg(c, s, const Color(0xFF283593));
+  final k = 1 + 0.25 * math.sin(t * 1.5);
+  final tp = _tp('🥱', 220 * k, Colors.white);
+  tp.paint(c, Offset((s.width - tp.width) / 2, (s.height - tp.height) / 2 - 30));
+  final z = _tp('Ззз…', 50, Colors.white70);
+  z.paint(c, Offset(s.width * 0.7, s.height * 0.2 - (t * 20) % 60));
+}
+
+void _fastClock(Canvas c, Size s, double t, AnimState st) {
+  _bg(c, s, Colors.white);
+  final center = Offset(s.width / 2, s.height / 2);
+  final r = s.height * 0.38;
+  c.drawCircle(center, r, Paint()
+    ..color = Colors.black
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 8);
+  for (var i = 0; i < 12; i++) {
+    final a = i / 12 * math.pi * 2;
+    c.drawLine(center + Offset(math.cos(a), math.sin(a)) * r * 0.85, center + Offset(math.cos(a), math.sin(a)) * r,
+        Paint()
+          ..color = Colors.black
+          ..strokeWidth = 5);
+  }
+  final m = t * 6;
+  final h = t * 0.5;
+  c.drawLine(center, center + Offset(math.sin(m), -math.cos(m)) * r * 0.85, Paint()
+    ..color = Colors.black
+    ..strokeWidth = 6);
+  c.drawLine(center, center + Offset(math.sin(h), -math.cos(h)) * r * 0.55, Paint()
+    ..color = Colors.red
+    ..strokeWidth = 10);
+  final tp = _tp('Время летит! До конца урока…', 36, Colors.black87);
+  tp.paint(c, Offset((s.width - tp.width) / 2, s.height - 60));
+}
+
 final List<AnimFx> animations = [
   const AnimFx('📺', 'Помехи (снег на экране)', Color(0xFF424242), _static),
   const AnimFx('📡', 'Нет сигнала (летает)', Color(0xFF263238), _noSignal),
@@ -372,6 +465,15 @@ final List<AnimFx> animations = [
   const AnimFx('🐟', 'Аквариум', Color(0xFF0277BD), _aquarium),
   const AnimFx('🔥', 'Камин', Color(0xFF3E1000), _fire),
   const AnimFx('❤️', 'Сердечки', Color(0xFF880E4F), _hearts),
+  const AnimFx('🟥', 'Пиксели убегают', Color(0xFF1565C0), _pixelsRun),
+  const AnimFx('🥱', 'Проектор зевает', Color(0xFF283593), _yawn),
+  const AnimFx('🕰️', 'Время летит', Color(0xFFFFFFFF), _fastClock),
+  AnimFx('💨', 'Пук-облака', const Color(0xFF8D6E63), _floaters(['💨', '💩', '🤢'], const Color(0xFFD7CCC8), count: 12, size: 90)),
+  AnimFx('🩴', 'Летающие тапки', const Color(0xFF00838F), _floaters(['🩴', '👟', '🧦'], const Color(0xFFB2EBF2))),
+  AnimFx('🍕', 'Дождь из пиццы', const Color(0xFFE65100), _floaters(['🍕', '🍔', '🍩', '🌭'], const Color(0xFFFFE0B2))),
+  AnimFx('🕺', 'Дискотека смайлов', const Color(0xFF6A1B9A), _floaters(['🕺', '💃', '🪩', '🎶'], const Color(0xFF311B92))),
+  AnimFx('🐒', 'Обезьяны захватили экран', const Color(0xFF6D4C41), _floaters(['🐒', '🍌', '🙈', '🙉', '🙊'], const Color(0xFF3E2723), count: 16)),
+  AnimFx('👽', 'Нашествие НЛО', const Color(0xFF1B5E20), _floaters(['👽', '🛸', '🌟'], const Color(0xFF000814), spin: false)),
 ];
 
 /// Виджет, который рисует анимацию.

@@ -176,7 +176,13 @@ abstract class RemoteDriver {
     status.value = ConnStatus(s, message);
   }
 
-  void fail(String message) => setState(ConnState.error, message);
+  /// true — устройство просит пароль (показываем кнопку «Ввести пароль»).
+  bool needsPassword = false;
+
+  void fail(String message) {
+    needsPassword = message.toLowerCase().contains('пароль');
+    setState(ConnState.error, message);
+  }
 
   /// true — если можно отправлять команды прямо сейчас.
   Future<bool> ensureConnected() async {

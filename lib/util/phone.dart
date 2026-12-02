@@ -20,6 +20,26 @@ class Phone {
     }
   }
 
+  static Future<void> vibrate(int ms) async {
+    try {
+      await _ch.invokeMethod<bool>('vibrate', {'ms': ms});
+    } catch (_) {}
+  }
+
+  static Future<bool> torch(bool on) async {
+    try {
+      return (await _ch.invokeMethod<bool>('torch', {'on': on})) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> mediaVolume(int percent) async {
+    try {
+      await _ch.invokeMethod<bool>('mediaVolume', {'percent': percent});
+    } catch (_) {}
+  }
+
   /// Открывает приложение по имени пакета (например, Epson iProjection).
   static Future<bool> openApp(String package) async {
     try {

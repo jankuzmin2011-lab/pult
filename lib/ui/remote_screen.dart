@@ -2,12 +2,14 @@
 import 'package:flutter/material.dart';
 
 import '../drivers/driver.dart';
+import '../drivers/phone_driver.dart';
 import '../fun/fun.dart';
 import '../models.dart';
 import 'drivers_factory.dart';
 import 'fun_panel.dart';
 import 'kit.dart';
 import 'pads.dart';
+import 'phone_pad.dart';
 
 class RemoteScreen extends StatefulWidget {
   const RemoteScreen({super.key, required this.device});
@@ -43,6 +45,15 @@ class _RemoteScreenState extends State<RemoteScreen> {
     } catch (e) {
       if (mounted) snack(context, netError(e));
     }
+  }
+
+  Future<void> _askPassword() async {
+    final pwd = await askText(context, 'Пароль проектора',
+        'Он в меню проектора: Сеть → пароль (часто admin)');
+    if (pwd == null) return;
+    widget.device.extra['password'] = pwd;
+    await Storage.instance.save();
+    _reconnect();
   }
 
   void _reconnect() {
@@ -95,6 +106,25 @@ class _RemoteScreenState extends State<RemoteScreen> {
   @override
   Widget build(BuildContext context) {
     final d = widget.device;
+    final drv = _driver;
+    if (drv is PhoneDriver) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text('📱 ${d.name}', overflow: TextOverflow.ellipsis),
+          actions: [IconButton(onPressed: _reconnect, icon: const Icon(Icons.refresh))],
+        ),
+        body: ValueListenableBuilder<ConnStatus>(
+          valueListenable: drv.status,
+          builder: (context, s, _) => ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+            children: [
+              StatusBanner(status: s, onRetry: _reconnect),
+              PhonePad(driver: drv),
+            ],
+          ),
+        ),
+      );
+    }
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -127,6 +157,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
                 children: [
                   StatusBanner(status: s, onRetry: _reconnect),
+                  if (s.state == ConnState.error && _driver.needsPassword)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: WideBtn(text: 'Ввести пароль', emoji: '🔑', color: Pal.orange, onTap: _askPassword),
+                    ),
                   if (s.state == ConnState.needCode) _codeCard(),
                   const SizedBox(height: 14),
                   if (d.isProjector)

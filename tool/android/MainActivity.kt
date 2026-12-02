@@ -15,6 +15,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.ConsumerIrManager
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.wifi.WifiManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import java.net.Inet4Address
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -29,6 +36,7 @@ class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val irExecutor = Executors.newSingleThreadExecutor()
     private var hidHelper: HidHelper? = null
+    private var mcLock: WifiManager.MulticastLock? = null
 
     private fun irManager(): ConsumerIrManager? {
         return try {
@@ -96,8 +104,98 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(messenger, "pult/net").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "multicast" -> {
+                    val on = call.argument<Boolean>("on") ?: false
+                    try {
+                        if (on) {
+                            if (mcLock == null) {
+                                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                                val l = wm.createMulticastLock("pult")
+                                l.setReferenceCounted(false)
+                                l.acquire()
+                                mcLock = l
+                            }
+                        } else {
+                            mcLock?.release()
+                            mcLock = null
+                        }
+                    } catch (e: Exception) {
+                    }
+                    result.success(true)
+                }
+                "info" -> {
+                    val out = ArrayList<Map<String, Any>>()
+                    try {
+                        if (Build.VERSION.SDK_INT >= 23) {
+                            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                            for (n in cm.allNetworks) {
+                                val lp = cm.getLinkProperties(n) ?: continue
+                                val name = lp.interfaceName ?: ""
+                                for (la in lp.linkAddresses) {
+                                    val a = la.address
+                                    if (a is Inet4Address && !a.isLoopbackAddress) {
+                                        out.add(mapOf("ip" to (a.hostAddress ?: ""), "prefix" to la.prefixLength, "name" to name))
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                    }
+                    result.success(out)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(messenger, "pult/screen").setMethodCallHandler { call, result ->
             when (call.method) {
+                "vibrate" -> {
+                    val ms = (call.argument<Int>("ms") ?: 400).toLong()
+                    try {
+                        @Suppress("DEPRECATION")
+                        val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+                        } else {
+                            @Suppress("DEPRECATION")
+                            v.vibrate(ms)
+                        }
+                    } catch (e: Exception) {
+                    }
+                    result.success(true)
+                }
+                "torch" -> {
+                    val on = call.argument<Boolean>("on") ?: false
+                    var ok = false
+                    try {
+                        if (Build.VERSION.SDK_INT >= 23) {
+                            val cam = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                            for (id in cam.cameraIdList) {
+                                val ch = cam.getCameraCharacteristics(id)
+                                val flash = ch.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) ?: false
+                                if (flash) {
+                                    cam.setTorchMode(id, on)
+                                    ok = true
+                                    break
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                    }
+                    result.success(ok)
+                }
+                "mediaVolume" -> {
+                    val percent = call.argument<Int>("percent") ?: 70
+                    try {
+                        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, max * percent / 100, 0)
+                    } catch (e: Exception) {
+                    }
+                    result.success(true)
+                }
                 "keepOn" -> {
                     val on = call.argument<Boolean>("on") ?: false
                     if (on) {

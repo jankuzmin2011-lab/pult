@@ -22,6 +22,7 @@ void _patchAndroid() {
     'android.permission.ACCESS_WIFI_STATE': '',
     'android.permission.CHANGE_WIFI_MULTICAST_STATE': '',
     'android.permission.TRANSMIT_IR': '',
+    'android.permission.VIBRATE': '',
     'android.permission.BLUETOOTH': ' android:maxSdkVersion="30"',
     'android.permission.BLUETOOTH_ADMIN': ' android:maxSdkVersion="30"',
     'android.permission.ACCESS_FINE_LOCATION': ' android:maxSdkVersion="30"',

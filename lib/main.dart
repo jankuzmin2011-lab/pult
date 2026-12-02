@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'phone/receiver_screen.dart';
 import 'screen/show_screen.dart';
 import 'ui/add_wifi_screen.dart';
 import 'ui/bt_setup_screen.dart';
@@ -215,6 +216,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShowScreen())),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 84,
+              child: BigTile(
+                emoji: '📲',
+                title: 'Принимать приколы',
+                subtitle: 'Открой на телефоне друга — и шли ему пуки, картинки, вибрацию',
+                colors: const [Color(0xFF00897B), Color(0xFF43A047)],
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen())),
+              ),
             ),
             _nearby(),
             const SectionTitle('Мои устройства'),

@@ -173,7 +173,7 @@ class EpsonDriver extends RemoteDriver {
         await _readBytes(18 * extraHeaders);
       } catch (_) {}
     }
-    if (status == 0x41) throw RemoteError('Проектор просит пароль. Удали его и добавь заново с паролем.');
+    if (status == 0x41) throw RemoteError('Проектор просит пароль. Нажми «Ввести пароль».');
     if (status == 0x43) throw RemoteError('Неверный пароль проектора.');
     if (status == 0x53) throw RemoteError('Проектор занят. Подожди минуту.');
     if (status != 0x20) throw RemoteError('Проектор не принял подключение (код $status).');

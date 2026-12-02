@@ -502,6 +502,325 @@ Future<void> _blink(FunRunner r) async {
   await r.press(RKey.power);
 }
 
+// ---------- Ещё приколы для проектора (смешнее) ----------
+
+Future<void> _sneeze(FunRunner r) async {
+  final t = r.token;
+  for (var k = 0; k < 3; k++) {
+    for (var i = 0; i < 3; i++) {
+      await _hideOn(r);
+      if (!await r.pause(120, t)) return _hideOff(r);
+      await _hideOff(r);
+      if (!await r.pause(150, t)) return;
+    }
+    await _hideOn(r);
+    await r.pause(1200, t);
+    await _hideOff(r);
+    if (!await r.pause(4000, t)) return;
+  }
+}
+
+Future<void> _fallAsleep(FunRunner r) async {
+  final t = r.token;
+  if (r.has(RKey.ecoToggle)) await r.press(RKey.ecoToggle);
+  if (!await r.pause(4000, t)) return;
+  if (_canFreeze(r)) await r.press(RKey.freezeOn);
+  if (!await r.pause(4000, t)) return;
+  await _hideOn(r);
+  await r.pause(10000, t);
+  await _hideOff(r);
+  if (_canFreeze(r)) await r.press(RKey.freezeOff);
+  if (r.has(RKey.ecoToggle)) await r.press(RKey.ecoToggle);
+}
+
+Future<void> _drunk(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 6; i++) {
+    final up = i.isEven;
+    for (var k = 0; k < 3; k++) {
+      await r.press(up ? RKey.keystoneUp : RKey.keystoneDown);
+    }
+    if (!await r.pause(900, t)) break;
+  }
+  if (r.has(RKey.mirror)) {
+    await r.press(RKey.mirror);
+    await r.pause(3000, t);
+    await r.press(RKey.mirror);
+  }
+}
+
+Future<void> _heartbeatScreen(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 8; i++) {
+    await _hideOn(r);
+    await r.pause(120, t);
+    await _hideOff(r);
+    await r.pause(150, t);
+    await _hideOn(r);
+    await r.pause(120, t);
+    await _hideOff(r);
+    if (!await r.pause(900, t)) return;
+  }
+}
+
+Future<void> _seaSick(FunRunner r) async {
+  final t = r.token;
+  for (var w = 0; w < 3; w++) {
+    for (var k = 0; k < 3; k++) {
+      await r.press(RKey.keystoneUp);
+      if (!await r.pause(300, t)) return;
+    }
+    for (var k = 0; k < 6; k++) {
+      await r.press(RKey.keystoneDown);
+      if (!await r.pause(300, t)) return;
+    }
+    for (var k = 0; k < 3; k++) {
+      await r.press(RKey.keystoneUp);
+      if (!await r.pause(300, t)) return;
+    }
+  }
+}
+
+Future<void> _chameleon(FunRunner r) async {
+  await _repeat(r, 10, 1500, (i) => r.press(i.isEven ? RKey.colorMode : RKey.aspect));
+}
+
+Future<void> _oldTape(FunRunner r) async {
+  await _repeat(r, 16, 300, (i) => r.press(i.isEven ? RKey.freezeOn : RKey.freezeOff));
+  await r.press(RKey.freezeOff);
+}
+
+Future<void> _laggy(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 15; i++) {
+    await r.press(RKey.freezeOn);
+    if (!await r.pause(1000, t)) break;
+    await r.press(RKey.freezeOff);
+    if (!await r.pause(300, t)) break;
+  }
+  await r.press(RKey.freezeOff);
+}
+
+Future<void> _thunder(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 4; i++) {
+    for (var k = 0; k < 2; k++) {
+      await _hideOn(r);
+      await r.pause(90, t);
+      await _hideOff(r);
+      await r.pause(120, t);
+    }
+    await _hideOn(r);
+    final ok = await r.pause(2500, t);
+    await _hideOff(r);
+    if (!ok || !await r.pause(3000, t)) return;
+  }
+}
+
+Future<void> _helicopter(FunRunner r) async {
+  final steps = [RKey.mirror, RKey.ceiling, RKey.mirror, RKey.ceiling];
+  final t = r.token;
+  for (var i = 0; i < 12; i++) {
+    await r.press(steps[i % 4]);
+    if (!await r.pause(600, t)) break;
+  }
+}
+
+Future<void> _compass(FunRunner r) async {
+  var n = 0;
+  await _repeat(r, 6, 1500, (_) async {
+    await r.press(RKey.ceiling);
+    n++;
+  });
+  if (n.isOdd) await r.press(RKey.ceiling);
+}
+
+Future<void> _peekaboo(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 8; i++) {
+    await _hideOn(r);
+    if (!await r.pause(2000, t)) return _hideOff(r);
+    await _hideOff(r);
+    if (!await r.pause(400, t)) return;
+  }
+}
+
+Future<void> _closeEyes(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 5; i++) {
+    await _hideOn(r);
+    if (!await r.pause(3000, t)) return _hideOff(r);
+    await _hideOff(r);
+    if (!await r.pause(1000, t)) return;
+  }
+}
+
+Future<void> _dayNight(FunRunner r) async {
+  var n = 0;
+  await _repeat(r, 6, 4000, (_) async {
+    await r.press(RKey.ecoToggle);
+    n++;
+  });
+  if (n.isOdd) await r.press(RKey.ecoToggle);
+}
+
+Future<void> _signalLost(FunRunner r) async {
+  await r.press(RKey.nextSource);
+  await r.pause(8000, r.token);
+  await r.press(RKey.sourceRestore);
+}
+
+Future<void> _jackpot(FunRunner r) async {
+  await _repeat(r, 8, 1300, (_) => r.press(RKey.nextSource));
+  await r.press(RKey.sourceRestore);
+}
+
+Future<void> _iceAge(FunRunner r) async {
+  await r.press(RKey.freezeOn);
+  await r.pause(300000, r.token);
+  await r.press(RKey.freezeOff);
+}
+
+Future<void> _silentMovie(FunRunner r) async {
+  final on = r.has(RKey.soundMuteOn) ? RKey.soundMuteOn : RKey.mute;
+  final off = r.has(RKey.soundMuteOff) ? RKey.soundMuteOff : RKey.mute;
+  await r.press(on);
+  await r.pause(60000, r.token);
+  await r.press(off);
+}
+
+Future<void> _eclipse(FunRunner r) async {
+  await _hideOn(r);
+  await r.pause(30000, r.token);
+  await _hideOff(r);
+}
+
+Future<void> _blueDeath(FunRunner r) async {
+  await r.press(RKey.blueScreen);
+  await r.pause(30000, r.token);
+  await r.press(RKey.picMuteOff);
+}
+
+Future<void> _cliffhanger(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 5; i++) {
+    if (!await r.pause(30000, t)) return;
+    await r.press(RKey.freezeOn);
+    final ok = await r.pause(10000, t);
+    await r.press(RKey.freezeOff);
+    if (!ok) return;
+  }
+}
+
+Future<void> _beethoven(FunRunner r) async {
+  final t = r.token;
+  for (var k = 0; k < 3; k++) {
+    for (final d in const [250, 250, 250, 1200]) {
+      await _hideOn(r);
+      final ok = await r.pause(d, t);
+      await _hideOff(r);
+      if (!ok || !await r.pause(200, t)) return;
+    }
+    if (!await r.pause(1500, t)) return;
+  }
+}
+
+Future<void> _firework(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 5; i++) {
+    await r.press(RKey.colorMode);
+    if (!await r.pause(400, t)) return;
+  }
+  for (var i = 0; i < 8; i++) {
+    await _hideOn(r);
+    await r.pause(150, t);
+    await _hideOff(r);
+    if (!await r.pause(150, t)) return;
+  }
+}
+
+Future<void> _poltergeist(FunRunner r) async {
+  final t = r.token;
+  final acts = <_Body>[
+    if (_canFreeze(r)) (r) async {
+      await r.press(RKey.freezeOn);
+      await r.pause(2500, t);
+      await r.press(RKey.freezeOff);
+    },
+    if (_canHide(r)) (r) async {
+      await _hideOn(r);
+      await r.pause(700, t);
+      await _hideOff(r);
+    },
+    if (r.has(RKey.mirror)) (r) async {
+      await r.press(RKey.mirror);
+      await r.pause(1500, t);
+      await r.press(RKey.mirror);
+    },
+    if (r.has(RKey.ceiling)) (r) async {
+      await r.press(RKey.ceiling);
+      await r.pause(1500, t);
+      await r.press(RKey.ceiling);
+    },
+    if (r.has(RKey.colorMode)) (r) => r.press(RKey.colorMode),
+    if (r.has(RKey.blueScreen)) (r) async {
+      await r.press(RKey.blueScreen);
+      await r.pause(800, t);
+      await r.press(RKey.picMuteOff);
+    },
+  ];
+  if (acts.isEmpty) return;
+  while (await r.pause(2000 + r.rnd.nextInt(4000), t)) {
+    await acts[r.rnd.nextInt(acts.length)](r);
+  }
+}
+
+Future<void> _fakeReboot(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 4; i++) {
+    await r.press(RKey.blackScreen);
+    if (!await r.pause(3000, t)) break;
+    await r.press(r.has(RKey.logoScreen) ? RKey.logoScreen : RKey.blueScreen);
+    if (!await r.pause(3000, t)) break;
+    await r.press(RKey.picMuteOff);
+    if (!await r.pause(3000, t)) break;
+  }
+  await r.press(RKey.picMuteOff);
+}
+
+Future<void> _loudLesson(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 10; i++) {
+    await r.press(RKey.volUp);
+    if (!await r.pause(150, t)) return;
+  }
+  await r.pause(8000, t);
+  for (var i = 0; i < 10; i++) {
+    await r.press(RKey.volDown);
+    if (!await r.pause(150, t)) return;
+  }
+}
+
+Future<void> _zoomBreath(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 6; i++) {
+    await r.press(RKey.zoomIn);
+    if (!await r.pause(800, t)) return;
+    await r.press(RKey.zoomOut);
+    if (!await r.pause(800, t)) return;
+  }
+}
+
+Future<void> _wink(FunRunner r) async {
+  final t = r.token;
+  for (var i = 0; i < 3; i++) {
+    await r.press(RKey.mirror);
+    await r.pause(300, t);
+    await r.press(RKey.mirror);
+    if (!await r.pause(2500, t)) return;
+  }
+}
+
 final List<FunTrick> funTricks = [
   // Проектор
   FunTrick('❄️', 'Ловушка-стоп-кадр', 'Картинка замирает на 30 секунд', _canFreeze, _freezeTrap),
@@ -536,6 +855,42 @@ final List<FunTrick> funTricks = [
   FunTrick('✨', 'Автонастройка-спам', 'Проектор 3 раза сам «настраивается»', (r) => r.has(RKey.autoAdjust), _autoSpam),
   FunTrick('👻', 'Призрак проектора', 'Случайно замирает, мигает и отражается, пока не остановишь',
       (r) => _canFreeze(r) || _canHide(r) || r.has(RKey.mirror), _projGhost),
+  FunTrick('🤧', 'Проектор чихает', '«Апчхи!» — экран дёргается 3 раза и гаснет', _canHide, _sneeze),
+  FunTrick('😴', 'Проектор засыпает', 'Темнеет, замирает и «засыпает» на 10 секунд', _canHide, _fallAsleep),
+  FunTrick('🥴', 'Пьяный проектор', 'Картинку шатает туда-сюда',
+      (r) => r.has(RKey.keystoneUp) && r.has(RKey.keystoneDown), _drunk),
+  FunTrick('💓', 'Сердцебиение', 'Экран бьётся как сердце: тук-тук… тук-тук', _canHide, _heartbeatScreen),
+  FunTrick('🌊', 'Морская качка', 'Картинка качается как на корабле',
+      (r) => r.has(RKey.keystoneUp) && r.has(RKey.keystoneDown), _seaSick),
+  FunTrick('🦎', 'Хамелеон', 'Меняет цвет и форму 10 раз', (r) => r.has(RKey.colorMode) && r.has(RKey.aspect), _chameleon),
+  FunTrick('📼', 'Старая кассета', 'Картинка дёргается как зажёванная плёнка', _canFreeze, _oldTape),
+  FunTrick('🐢', 'Проектор тормозит', 'Видео «лагает»: секунду стоит, чуть-чуть идёт', _canFreeze, _laggy),
+  FunTrick('⛈️', 'Гроза', 'Молнии: две вспышки и темнота', _canHide, _thunder),
+  FunTrick('🚁', 'Вертолёт', 'Картинка крутится во все стороны 12 раз',
+      (r) => r.has(RKey.mirror) && r.has(RKey.ceiling), _helicopter),
+  FunTrick('🧭', 'Компас', 'Картинка переворачивается вверх-вниз 6 раз', (r) => r.has(RKey.ceiling), _compass),
+  FunTrick('👀', 'Подглядывание', 'Темно… картинка на миг… темно', _canHide, _peekaboo),
+  FunTrick('🙈', 'Закрой глаза', 'Экран 3 секунды тёмный, 1 секунду видно', _canHide, _closeEyes),
+  FunTrick('🌓', 'День и ночь', 'Медленно то светлее, то темнее', (r) => r.has(RKey.ecoToggle), _dayNight),
+  FunTrick('📡', 'Потеря сигнала', 'Проектор сам пишет «Нет сигнала» на 8 секунд', (r) => r.has(RKey.nextSource), _signalLost),
+  FunTrick('🎰', 'Джекпот', 'Входы крутятся как в игровом автомате', (r) => r.has(RKey.nextSource), _jackpot),
+  FunTrick('🧊', 'Ледниковый период', 'Стоп-кадр на целых 5 минут', _canFreeze, _iceAge),
+  FunTrick('🤐', 'Немое кино', 'Картинка идёт, а звука нет целую минуту',
+      (r) => r.has(RKey.soundMuteOn) || r.has(RKey.mute), _silentMovie),
+  FunTrick('🌑', 'Затмение', 'Экран тёмный 30 секунд', _canHide, _eclipse),
+  FunTrick('💙', 'Синий экран смерти', 'Синий экран на 30 секунд', (r) => r.has(RKey.blueScreen), _blueDeath),
+  FunTrick('🎬', 'На самом интересном', 'Каждые 30 секунд пауза на 10 секунд', _canFreeze, _cliffhanger),
+  FunTrick('🎵', 'Бетховен', 'Экран мигает «та-та-та-ТАМ»', _canHide, _beethoven),
+  FunTrick('🎆', 'Салют', 'Цвета меняются и экран сверкает', (r) => r.has(RKey.colorMode) && _canHide(r), _firework),
+  FunTrick('😱', 'Полтергейст', 'Очень злой призрак: что-то происходит каждые 2–6 секунд',
+      (r) => _canFreeze(r) || _canHide(r) || r.has(RKey.mirror), _poltergeist),
+  FunTrick('🔄', 'Вечная перезагрузка', 'Чёрный → заставка → картинка, будто перезагружается',
+      (r) => r.has(RKey.blackScreen), _fakeReboot),
+  FunTrick('📢', 'Громкий урок', 'Резко громко на 8 секунд, потом обратно',
+      (r) => r.has(RKey.volUp) && r.has(RKey.volDown), _loudLesson),
+  FunTrick('🫁', 'Проектор дышит', 'Картинка то больше, то меньше',
+      (r) => r.has(RKey.zoomIn) && r.has(RKey.zoomOut), _zoomBreath),
+  FunTrick('😉', 'Подмигивание', 'Картинка быстро «моргает» зеркалом', (r) => r.has(RKey.mirror), _wink),
   // Звук и телевизор
   FunTrick('🎢', 'Горки громкости', 'Быстро громче-громче… и тише, 3 раза',
       (r) => r.has(RKey.volUp) && r.has(RKey.volDown), _volumeCoaster),

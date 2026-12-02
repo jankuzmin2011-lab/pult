@@ -252,6 +252,8 @@ class ProjectorPad extends StatelessWidget {
         if (has(RKey.lan)) btn('Сеть', '🌐', RKey.lan),
       ],
       if (has(RKey.input)) btn('Сменить вход', '🔁', RKey.input),
+      if (has(RKey.nextSource)) btn('Следующий вход', '🎰', RKey.nextSource),
+      if (has(RKey.sourceRestore)) btn('Вернуть вход', '↩️', RKey.sourceRestore),
     ];
 
     final picture = <Widget>[
@@ -260,12 +262,18 @@ class ProjectorPad extends StatelessWidget {
       if (!has(RKey.freeze) && has(RKey.freezeOn)) btn('Стоп-кадр', '❄️', RKey.freezeOn, color: const Color(0xFF0277BD)),
       if (!has(RKey.freeze) && has(RKey.freezeOff)) btn('Продолжить', '▶️', RKey.freezeOff),
       if (!has(RKey.blank) && has(RKey.picMuteOn)) btn('Скрыть экран', '⬛', RKey.picMuteOn, color: const Color(0xFF37474F)),
-      if (!has(RKey.blank) && has(RKey.picMuteOff)) btn('Показать', '🖼️', RKey.picMuteOff),
+      if (has(RKey.picMuteOff)) btn('Показать картинку', '🖼️', RKey.picMuteOff),
       if (has(RKey.aspect)) btn('Формат', '📐', RKey.aspect),
       if (has(RKey.autoAdjust)) btn('Авто', '✨', RKey.autoAdjust),
       if (has(RKey.colorMode)) btn('Режим цвета', '🎨', RKey.colorMode),
-      if (has(RKey.flipOn)) btn('Перевернуть', '🙃', RKey.flipOn),
+      if (has(RKey.flipOn)) btn('Вверх ногами', '🙃', RKey.flipOn),
       if (has(RKey.flipOff)) btn('Вернуть', '🙂', RKey.flipOff),
+      if (has(RKey.mirror)) btn('Зеркало', '🪞', RKey.mirror),
+      if (has(RKey.ceiling)) btn('Перевернуть ↕', '↕️', RKey.ceiling),
+      if (has(RKey.blackScreen)) btn('Чёрный экран', '⬛', RKey.blackScreen, color: const Color(0xFF212121)),
+      if (has(RKey.blueScreen)) btn('Синий экран', '🔵', RKey.blueScreen, color: const Color(0xFF1565C0)),
+      if (has(RKey.logoScreen)) btn('Заставка', '🖼️', RKey.logoScreen),
+      if (has(RKey.ecoToggle)) btn('Яркость эко/норм', '🌗', RKey.ecoToggle),
     ];
 
     final zoom = <Widget>[

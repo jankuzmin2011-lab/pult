@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'util/cert.dart';
 
-enum DeviceType { androidTv, samsung, lg, projector, epson, nec, ir, bt }
+enum DeviceType { androidTv, samsung, lg, projector, epson, nec, ir, bt, xiaomi, phone }
 
 extension DeviceTypeText on DeviceType {
   String get title {
@@ -26,11 +26,16 @@ extension DeviceTypeText on DeviceType {
         return 'ИК-пульт (инфракрасный)';
       case DeviceType.bt:
         return 'Bluetooth-пульт';
+      case DeviceType.xiaomi:
+        return 'Xiaomi TV / проектор (PatchWall)';
+      case DeviceType.phone:
+        return 'Телефон друга (приколы)';
     }
   }
 
   /// Типы, которые добавляются через поиск в Wi-Fi.
   static const List<DeviceType> wifiTypes = [
+    DeviceType.xiaomi,
     DeviceType.androidTv,
     DeviceType.samsung,
     DeviceType.lg,
@@ -66,6 +71,8 @@ class Device {
   String get emoji {
     if (isProjector) return '📽️';
     switch (type) {
+      case DeviceType.phone:
+        return '📱';
       case DeviceType.ir:
         return '🔴';
       case DeviceType.bt:
