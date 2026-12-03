@@ -100,7 +100,7 @@ class _IrSetupScreenState extends State<IrSetupScreen> {
     final q = _query.toLowerCase();
     final all = _brands.where((b) => q.isEmpty || b.toLowerCase().contains(q)).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('ИК-пульт', style: T.headline), centerTitle: true),
+      appBar: AppBar(title: Text('ИК-пульт', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
@@ -247,7 +247,7 @@ class _IrTestScreenState extends State<IrTestScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.settings_remote_rounded, color: Pal.muted, size: 18),
               SizedBox(width: 8),
@@ -265,7 +265,7 @@ class _IrTestScreenState extends State<IrTestScreen> {
                   children: [
                     Text('Вариант ${r.index + 1}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                     Text('${r.model.replaceAll('_', ' ')} • ${r.buttons.length} кнопок',
-                        style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                        style: TextStyle(color: Pal.muted, fontSize: 12.5)),
                     const SizedBox(height: 10),
                     pair(
                       WideBtn(text: 'Громкость +', emoji: '🔊', onTap: () => _test(r, const ['volUp', 'up'])),
@@ -367,11 +367,11 @@ class _IrUniversalScreenState extends State<IrUniversalScreen> {
     final total = _codes.length;
     final cur = _i < total ? _codes[_i] : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Автоподбор', style: T.headline), centerTitle: true),
+      appBar: AppBar(title: Text('Автоподбор', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.settings_remote_rounded, color: Pal.muted, size: 18),
               SizedBox(width: 8),
@@ -385,7 +385,7 @@ class _IrUniversalScreenState extends State<IrUniversalScreen> {
                 Text(total == 0 ? 'Загружаю коды…' : 'Код ${_i + 1 > total ? total : _i + 1} из $total',
                     style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                Text(cur == null ? '—' : 'Марка: ${cur.brand.replaceAll('_', ' ')}', style: const TextStyle(color: Pal.muted)),
+                Text(cur == null ? '—' : 'Марка: ${cur.brand.replaceAll('_', ' ')}', style: TextStyle(color: Pal.muted)),
                 const SizedBox(height: 12),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),

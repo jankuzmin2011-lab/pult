@@ -33,8 +33,11 @@ class ScreenTarget {
 final ScreenTarget phoneTarget = ScreenTarget('Этот телефон (на весь экран)', '', ScreenKind.phone);
 
 class ShowScreen extends StatefulWidget {
-  const ShowScreen({super.key, this.preferIp, this.embedded = false});
+  const ShowScreen({super.key, this.preferIp, this.embedded = false, this.initialTab = 0});
   final String? preferIp;
+
+  /// 0 — Лучшее, 1 — Картинки, 2 — Анимации, 3 — Звуки, 4 — Своё.
+  final int initialTab;
 
   /// Вкладка на главном экране (снизу парящее меню — оставляем место).
   final bool embedded;
@@ -303,7 +306,7 @@ class _ShowScreenState extends State<ShowScreen> {
                 child: Text(_short(_target),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
               ),
-              const Icon(Icons.expand_more_rounded, size: 20, color: Pal.muted),
+              Icon(Icons.expand_more_rounded, size: 20, color: Pal.muted),
             ],
           ),
         ),
@@ -331,7 +334,7 @@ class _ShowScreenState extends State<ShowScreen> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const Expanded(child: Text('Куда показать', style: T.title)),
+                    Expanded(child: Text('Куда показать', style: T.title)),
                     if (_net.progress.value != null || _dlnaSearching)
                       const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     else
@@ -340,7 +343,7 @@ class _ShowScreenState extends State<ShowScreen> {
                           _scan();
                           setSheet(() {});
                         },
-                        icon: const Icon(Icons.refresh_rounded, color: Pal.muted),
+                        icon: Icon(Icons.refresh_rounded, color: Pal.muted),
                       ),
                   ],
                 ),
@@ -352,7 +355,7 @@ class _ShowScreenState extends State<ShowScreen> {
                       color: t.kind == ScreenKind.phone ? Pal.green : Pal.accent,
                       title: t.kind == ScreenKind.phone ? 'Этот телефон' : t.name,
                       chevron: false,
-                      trailing: identical(_target, t) ? const Icon(Icons.check_rounded, color: Pal.accentLight) : null,
+                      trailing: identical(_target, t) ? Icon(Icons.check_rounded, color: Pal.accentLight) : null,
                       onTap: () {
                         setState(() => _target = t);
                         Navigator.pop(c);
@@ -360,7 +363,7 @@ class _ShowScreenState extends State<ShowScreen> {
                     ),
                 ]),
                 const SizedBox(height: 16),
-                const Text('Телефон → проектор', style: T.headline),
+                Text('Телефон → проектор', style: T.headline),
                 const SizedBox(height: 10),
                 pair(
                   WideBtn(
@@ -416,7 +419,7 @@ class _ShowScreenState extends State<ShowScreen> {
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Pal.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                        style: TextStyle(color: Pal.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -489,7 +492,7 @@ class _ShowScreenState extends State<ShowScreen> {
         ),
         const SectionTitle('Избранное'),
         if (tiles.isEmpty)
-          const Glass(
+          Glass(
             child: Row(
               children: [
                 Icon(Icons.star_outline_rounded, color: Pal.yellow),
@@ -565,9 +568,10 @@ class _ShowScreenState extends State<ShowScreen> {
     final playing = _busy || _status.isNotEmpty;
     return DefaultTabController(
       length: 5,
+      initialIndex: widget.initialTab.clamp(0, 4).toInt(),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Приколы', style: T.large),
+          title: Text('Приколы', style: T.large),
           toolbarHeight: 64,
           centerTitle: false,
           actions: [Padding(padding: const EdgeInsets.only(right: 14), child: GlassLayer(child: _targetButton()))],
@@ -578,9 +582,9 @@ class _ShowScreenState extends State<ShowScreen> {
             indicatorSize: TabBarIndicatorSize.tab,
             indicator: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              color: const Color(0x24FFFFFF),
+              color: Pal.fill,
             ),
-            labelColor: Colors.white,
+            labelColor: Pal.text,
             unselectedLabelColor: Pal.muted,
             labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Inter'),
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),

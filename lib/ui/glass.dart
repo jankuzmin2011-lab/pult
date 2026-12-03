@@ -22,7 +22,18 @@ class GlassConfig {
     }
   }
 
-  static final LiquidGlassSettings settings = LiquidGlassSettings.ios27RegularDark();
+  static final LiquidGlassSettings _dark = LiquidGlassSettings.ios27RegularDark();
+  static final LiquidGlassSettings _light = LiquidGlassSettings.ios27RegularLight();
+  static LiquidGlassSettings get settings => Pal.dark ? _dark : _light;
+  static LiquidGlassSettings settingsFor(bool dark) => dark ? _dark : _light;
+
+  static LiquidGlassAppearance appearance([Color? tint, bool? dark]) {
+    final d = dark ?? Pal.dark;
+    if (tint == null) {
+      return d ? const LiquidGlassAppearance.ios27RegularDark() : const LiquidGlassAppearance.ios27RegularLight();
+    }
+    return d ? LiquidGlassAppearance.ios27RegularDark(tint: tint) : LiquidGlassAppearance.ios27RegularLight(tint: tint);
+  }
 
   /// Меняется, когда в настройках переключили стекло — экраны перерисовываются.
   static final ValueNotifier<int> version = ValueNotifier<int>(0);
@@ -38,16 +49,19 @@ class GlassConfig {
 /// Общий «слой» для нескольких стеклянных кнопок рядом (дешевле для телефона).
 /// В одном слое — не больше 16 стёкол.
 class GlassLayer extends StatelessWidget {
-  const GlassLayer({super.key, required this.child});
+  const GlassLayer({super.key, required this.child, this.dark});
   final Widget child;
+
+  /// Принудительно тёмное стекло (например, на цветной карточке).
+  final bool? dark;
 
   @override
   Widget build(BuildContext context) {
     final m = GlassConfig.mode;
     if (m == GlassMode.off) return child;
     return LiquidGlassLayer(
-      settings: GlassConfig.settings,
-      defaultAppearance: const LiquidGlassAppearance.ios27RegularDark(),
+      settings: GlassConfig.settingsFor(dark ?? Pal.dark),
+      defaultAppearance: GlassConfig.appearance(null, dark),
       fake: m == GlassMode.simple,
       child: child,
     );
@@ -64,8 +78,10 @@ class GlassShape extends StatelessWidget {
     this.tint,
     this.width,
     this.height,
+    this.dark,
   });
 
+  final bool? dark;
   final Widget child;
   final double radius;
   final bool oval;
@@ -78,7 +94,9 @@ class GlassShape extends StatelessWidget {
     final m = GlassConfig.mode;
     final t = tint;
     if (m == GlassMode.off) {
-      final base = t == null ? Pal.surface3 : Color.alphaBlend(t.withAlpha(170), Pal.surface2);
+      final darkBox = dark == true && !Pal.dark;
+      final under = darkBox ? const Color(0x33000000) : Pal.surface3;
+      final base = t == null ? under : Color.alphaBlend(t.withAlpha(170), Pal.surface2);
       return Container(
         width: width,
         height: height,
@@ -86,7 +104,7 @@ class GlassShape extends StatelessWidget {
           color: base,
           shape: oval ? BoxShape.circle : BoxShape.rectangle,
           borderRadius: oval ? null : BorderRadius.circular(radius),
-          border: Border.all(color: const Color(0x22FFFFFF), width: 0.8),
+          border: Border.all(color: Pal.line, width: 0.8),
         ),
         child: child,
       );
@@ -94,9 +112,9 @@ class GlassShape extends StatelessWidget {
     final LiquidShape shape = oval ? const LiquidOval() : LiquidRoundedSuperellipse(borderRadius: radius);
     return LiquidGlass.auto(
       shape: shape,
-      settings: GlassConfig.settings,
+      settings: GlassConfig.settingsFor(dark ?? Pal.dark),
       fake: m == GlassMode.simple,
-      appearance: t == null ? null : LiquidGlassAppearance.ios27RegularDark(tint: t),
+      appearance: t == null && dark == null ? null : GlassConfig.appearance(t, dark),
       child: SizedBox(width: width, height: height, child: child),
     );
   }
@@ -120,7 +138,7 @@ class GlassIconButton extends StatelessWidget {
         width: size,
         height: size,
         tint: tint,
-        child: Center(child: Icon(icon, color: Colors.white, size: size * 0.46)),
+        child: Center(child: Icon(icon, color: tint != null ? Colors.white : Pal.text, size: size * 0.46)),
       ),
     );
   }
@@ -152,7 +170,7 @@ class GlassSegmented extends StatelessWidget {
                 width: w - 8,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: const Color(0x2EFFFFFF),
+                    color: Pal.fill,
                     borderRadius: BorderRadius.circular(18),
                   ),
                 ),
@@ -174,7 +192,7 @@ class GlassSegmented extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
-                              color: i == index ? Colors.white : Pal.muted,
+                              color: i == index ? Pal.text : Pal.muted,
                             ),
                           ),
                         ),
@@ -218,7 +236,7 @@ class GlassNavBar extends StatelessWidget {
                   width: w - 10,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: const Color(0x24FFFFFF),
+                      color: Pal.fill,
                       borderRadius: BorderRadius.circular(28),
                     ),
                   ),
@@ -236,14 +254,14 @@ class GlassNavBar extends StatelessWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(items[i].$1, size: 24, color: i == index ? Pal.accentLight : const Color(0xCCFFFFFF)),
+                              Icon(items[i].$1, size: 24, color: i == index ? Pal.accentLight : Pal.text.withAlpha(210)),
                               const SizedBox(height: 2),
                               Text(
                                 items[i].$2,
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
-                                  color: i == index ? Pal.accentLight : const Color(0xCCFFFFFF),
+                                  color: i == index ? Pal.accentLight : Pal.text.withAlpha(210),
                                 ),
                               ),
                             ],

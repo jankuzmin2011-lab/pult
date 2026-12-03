@@ -173,7 +173,7 @@ class _ReceiverScreenState extends State<ReceiverScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Принимаю приколы', style: T.headline), centerTitle: true),
+      appBar: AppBar(title: Text('Принимаю приколы', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -191,9 +191,9 @@ class _ReceiverScreenState extends State<ReceiverScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(_rx.name, style: T.headline),
-                if (_ip.isNotEmpty) Text('Адрес: $_ip', style: const TextStyle(color: Pal.muted)),
+                if (_ip.isNotEmpty) Text('Адрес: $_ip', style: TextStyle(color: Pal.muted)),
                 const SizedBox(height: 10),
-                const Text('Готов принимать приколы. Не закрывайте этот экран.', style: T.sub),
+                Text('Готов принимать приколы. Не закрывайте этот экран.', style: T.sub),
               ],
             ),
           ),

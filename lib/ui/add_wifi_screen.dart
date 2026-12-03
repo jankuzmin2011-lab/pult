@@ -108,7 +108,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
       title: f.name,
       subtitle: '${f.type.title} · ${f.ip}',
       trailing: added
-          ? const Text('уже есть', style: T.caption)
+          ? Text('уже есть', style: T.caption)
           : Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(20)),
@@ -121,7 +121,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Подключение', style: T.headline), centerTitle: true),
+      appBar: AppBar(title: Text('Подключение', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
@@ -136,7 +136,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
                     SizedBox(
                       width: 56,
                       height: 56,
-                      child: busy ? const Radar() : const Icon(Icons.wifi_find_rounded, color: Pal.accentLight, size: 30),
+                      child: busy ? const Radar() : Icon(Icons.wifi_find_rounded, color: Pal.accentLight, size: 30),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -185,7 +185,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
                 if (found.isNotEmpty)
                   Group(children: [for (final f in found) _foundCell(f)])
                 else if (!_net.scanning)
-                  const Glass(
+                  Glass(
                     child: Row(
                       children: [
                         Icon(Icons.search_off_rounded, color: Pal.muted),
@@ -195,7 +195,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
                     ),
                   )
                 else
-                  const Glass(child: Text('Ищу…', style: T.sub)),
+                  Glass(child: Text('Ищу…', style: T.sub)),
               ],
             ),
           ),

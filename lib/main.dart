@@ -1,55 +1,77 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'models.dart';
-import 'screen/show_screen.dart';
+import 'ui/category_pages.dart';
 import 'ui/home_pages.dart';
 import 'ui/kit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Storage.instance.init();
+  ThemeCtl.apply();
   GlassConfig.warmUp();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarContrastEnforced: false,
-    statusBarIconBrightness: Brightness.light,
-  ));
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => ThemeCtl.apply();
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Пульт',
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      darkTheme: buildTheme(),
-      themeMode: ThemeMode.dark,
-      home: const Shell(),
+    // При смене темы всё приложение перерисовывается заново.
+    return ValueListenableBuilder<int>(
+      valueListenable: ThemeCtl.version,
+      builder: (context, v, _) => MaterialApp(
+        key: ValueKey('theme$v'),
+        title: 'Пульт',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        themeMode: ThemeMode.light,
+        home: const Shell(),
+      ),
     );
   }
 }
 
-/// Главная оболочка с нижним стеклянным меню.
+/// Главная оболочка: Проекторы · Телевизоры · Телефоны · Ещё.
 class Shell extends StatefulWidget {
   const Shell({super.key});
+
+  /// Запоминаем вкладку, чтобы после смены темы остаться на ней.
+  static int lastTab = 0;
 
   @override
   State<Shell> createState() => _ShellState();
 }
 
 class _ShellState extends State<Shell> {
-  int _tab = 0;
-  final Set<int> _built = {0};
+  late int _tab = Shell.lastTab;
+  late final Set<int> _built = {_tab};
 
   void _go(int i) {
     setState(() {
       _tab = i;
+      Shell.lastTab = i;
       _built.add(i);
     });
   }
@@ -58,11 +80,11 @@ class _ShellState extends State<Shell> {
     if (!_built.contains(i)) return const SizedBox();
     switch (i) {
       case 0:
-        return HomePage(onGo: _go);
+        return const CategoryPage(cat: Cat.projector);
       case 1:
-        return const DevicesPage();
+        return const CategoryPage(cat: Cat.tv);
       case 2:
-        return const ShowScreen(embedded: true);
+        return const CategoryPage(cat: Cat.phone);
       default:
         return const MorePage();
     }
@@ -83,9 +105,9 @@ class _ShellState extends State<Shell> {
               index: _tab,
               onTap: _go,
               items: const [
-                (Icons.home_rounded, 'Главная'),
-                (Icons.tv_rounded, 'Устройства'),
-                (Icons.auto_awesome_rounded, 'Приколы'),
+                (Icons.cast_for_education_rounded, 'Проекторы'),
+                (Icons.tv_rounded, 'Телевизоры'),
+                (Icons.smartphone_rounded, 'Телефоны'),
                 (Icons.more_horiz_rounded, 'Ещё'),
               ],
             ),

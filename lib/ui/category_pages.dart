@@ -1,0 +1,535 @@
+// Три простые вкладки: Проекторы, Телевизоры, Телефоны.
+// В каждой: мои устройства, «добавить» по марке и приколы.
+import 'dart:math';
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+
+import '../ir/ir.dart';
+import '../models.dart';
+import '../phone/receiver_screen.dart';
+import '../screen/extra_fun.dart';
+import '../screen/show_screen.dart';
+import '../screen/sounds.dart';
+import '../util/phone.dart';
+import '../util/scanner.dart';
+import 'bt_setup_screen.dart';
+import 'epson_screen.dart';
+import 'home_pages.dart';
+import 'ir_setup_screen.dart';
+import 'kit.dart';
+
+enum Cat { projector, tv, phone }
+
+extension CatX on Cat {
+  String get title => switch (this) {
+        Cat.projector => 'Проекторы',
+        Cat.tv => 'Телевизоры',
+        Cat.phone => 'Телефоны',
+      };
+
+  bool has(Device d) => switch (this) {
+        Cat.projector => d.isProjector,
+        Cat.phone => d.type == DeviceType.phone,
+        Cat.tv => !d.isProjector && d.type != DeviceType.phone,
+      };
+
+  bool hasFound(FoundDevice f) => switch (this) {
+        Cat.projector => f.type.isWifiProjector,
+        Cat.phone => f.type == DeviceType.phone,
+        Cat.tv => !f.type.isWifiProjector && f.type != DeviceType.phone,
+      };
+}
+
+/// Добавить ИК-пульт марки (все варианты кодов) — без настройки.
+Future<void> addIrBrand(BuildContext context, String kind, String brand) async {
+  if (!await IrBlaster.available()) {
+    if (context.mounted) snack(context, 'В этом телефоне нет ИК-передатчика — выберите Wi-Fi');
+    return;
+  }
+  final id = '$kind|$brand|smart';
+  Device? d;
+  for (final x in Storage.instance.devices) {
+    if (x.extra['irRemote'] == id) d = x;
+  }
+  if (d == null) {
+    d = Device(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: brand,
+      ip: '',
+      type: DeviceType.ir,
+      extra: {'irRemote': id, 'irKind': kind, 'brand': brand},
+    );
+    await Storage.instance.add(d);
+    Storage.instance.log('➕', 'Добавлено: $brand (ИК)');
+    Haptics.success();
+  }
+  if (context.mounted) await openDevice(context, d);
+}
+
+Future<void> _addAndOpen(BuildContext context, Device? d) async {
+  if (d == null || !context.mounted) return;
+  await Storage.instance.add(d);
+  Storage.instance.log('➕', 'Добавлено: ${d.name}');
+  Haptics.success();
+  if (context.mounted) await openDevice(context, d);
+}
+
+Future<void> _push(BuildContext context, Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
+/// Шторка с вариантами.
+Future<void> _sheet(BuildContext context, String title, List<Widget> cells) {
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Pal.sheet,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    builder: (c) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(3))),
+            ),
+            const SizedBox(height: 14),
+            Text(title, style: T.title),
+            const SizedBox(height: 12),
+            Group(children: cells),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// «Вывести экран телефона на проектор/ТВ».
+Future<void> showCastSheet(BuildContext context) {
+  return _sheet(context, 'Показать экран телефона', [
+    Cell(
+      icon: Icons.cast_connected_rounded,
+      color: Pal.accent,
+      title: 'Epson iProjection',
+      onTap: () async {
+        Navigator.pop(context);
+        final ok = await Phone.openApp('com.epson.iprojection', match: 'iprojection');
+        if (!ok && context.mounted) snack(context, 'iProjection не открылся');
+      },
+    ),
+    Cell(
+      icon: Icons.screen_share_rounded,
+      color: Pal.green,
+      title: 'Трансляция Xiaomi',
+      onTap: () {
+        Navigator.pop(context);
+        Phone.openCastSettings();
+      },
+    ),
+  ]);
+}
+
+class CategoryPage extends StatefulWidget {
+  const CategoryPage({super.key, required this.cat});
+  final Cat cat;
+
+  @override
+  State<CategoryPage> createState() => _CategoryPageState();
+}
+
+class _CategoryPageState extends State<CategoryPage> {
+  final PageController _cards = PageController(viewportFraction: 0.92);
+  final AudioPlayer _audio = AudioPlayer();
+  final Random _rnd = Random();
+  int _page = 0;
+
+  Cat get cat => widget.cat;
+
+  @override
+  void initState() {
+    super.initState();
+    Storage.instance.rev.addListener(_changed);
+    NetScan.instance.scan();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    Storage.instance.rev.removeListener(_changed);
+    _cards.dispose();
+    _audio.dispose();
+    super.dispose();
+  }
+
+  List<Device> get _devices {
+    final list = Storage.instance.devices.where(cat.has).toList();
+    final last = Storage.instance.lastDeviceId;
+    list.sort((a, b) => (a.id == last ? 0 : 1).compareTo(b.id == last ? 0 : 1));
+    return list;
+  }
+
+  // ---------- добавить ----------
+
+  void _brand(String brand) {
+    final kind = cat == Cat.projector ? 'projector' : 'tv';
+    _sheet(context, brand, [
+      Cell(
+        icon: Icons.settings_remote_rounded,
+        color: Pal.red,
+        title: 'ИК — навести телефон',
+        trailing: const Pill('надёжно', color: Pal.green),
+        chevron: false,
+        onTap: () {
+          Navigator.pop(context);
+          addIrBrand(context, kind, brand);
+        },
+      ),
+      Cell(
+        icon: Icons.wifi_rounded,
+        color: Pal.accent,
+        title: 'Wi-Fi',
+        onTap: () async {
+          Navigator.pop(context);
+          if (brand == 'Epson') {
+            final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => const EpsonSetupScreen()));
+            if (context.mounted) await _addAndOpen(context, d);
+          } else {
+            await connectFlow(context);
+          }
+        },
+      ),
+    ]);
+  }
+
+  Future<void> _otherBrand() async {
+    final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => const IrSetupScreen()));
+    if (mounted) await _addAndOpen(context, d);
+  }
+
+  Future<void> _bt() async {
+    final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => const BtSetupScreen()));
+    if (mounted) await _addAndOpen(context, d);
+  }
+
+  List<Widget> _addTiles() {
+    Widget brand(String name, Color c) => _BrandTile(name: name, color: c, onTap: () => _brand(name));
+    switch (cat) {
+      case Cat.projector:
+        return [
+          brand('Epson', Pal.accent),
+          brand('NEC', Pal.indigo),
+          brand('BenQ', Pal.purple),
+          brand('Optoma', Pal.cyan),
+          _BrandTile(name: 'Другая', icon: Icons.more_horiz_rounded, color: Pal.muted, onTap: _otherBrand),
+          _BrandTile(name: 'Поиск Wi-Fi', icon: Icons.wifi_find_rounded, color: Pal.green, onTap: () => connectFlow(context)),
+        ];
+      case Cat.tv:
+        return [
+          brand('Xiaomi', Pal.orange),
+          brand('Samsung', Pal.accent),
+          brand('LG', Pal.pink),
+          brand('Sony', Pal.indigo),
+          _BrandTile(name: 'Другая', icon: Icons.more_horiz_rounded, color: Pal.muted, onTap: _otherBrand),
+          _BrandTile(name: 'Поиск Wi-Fi', icon: Icons.wifi_find_rounded, color: Pal.green, onTap: () => connectFlow(context)),
+        ];
+      case Cat.phone:
+        return [
+          _BrandTile(name: 'Найти друга', icon: Icons.person_search_rounded, color: Pal.green, onTap: () => connectFlow(context)),
+          _BrandTile(
+            name: 'Принимать',
+            icon: Icons.phonelink_ring_rounded,
+            color: Pal.accent,
+            onTap: () => _push(context, const ReceiverScreen()),
+          ),
+          _BrandTile(name: 'Bluetooth', icon: Icons.bluetooth_rounded, color: Pal.cyan, onTap: _bt),
+        ];
+    }
+  }
+
+  // ---------- приколы ----------
+
+  Future<void> _fart() async {
+    final s = fartFx[_rnd.nextInt(fartFx.length)];
+    Haptics.medium();
+    await _audio.stop();
+    await _audio.play(BytesSource(cachedWav(s)));
+    Storage.instance.log('💨', s.title);
+  }
+
+  Future<void> _withDevice(int tab) async {
+    final list = _devices;
+    if (list.isEmpty) {
+      snack(context, 'Сначала добавьте устройство');
+      return;
+    }
+    if (list.length == 1) {
+      await openDevice(context, list.first, tab: tab);
+      return;
+    }
+    await _sheet(context, 'Выберите', [
+      for (final d in list)
+        Cell(
+          leading: deviceBadge(d),
+          title: d.name,
+          onTap: () {
+            Navigator.pop(context);
+            openDevice(context, d, tab: tab);
+          },
+        ),
+    ]);
+  }
+
+  List<Widget> _funTiles() {
+    Widget show(String e, String t, int tab) => _FunTile(emoji: e, label: t, onTap: () => _push(context, ShowScreen(initialTab: tab)));
+    final screen = <Widget>[
+      show('🖼️', 'Картинки', 1),
+      show('✨', 'Анимации', 2),
+      show('🔊', 'Звуки', 3),
+      _FunTile(emoji: '📢', label: 'Бегущая строка', onTap: () => openMarquee(context)),
+      _FunTile(emoji: '🎡', label: 'Колесо удачи', onTap: () => openWheel(context)),
+      _FunTile(emoji: '🎲', label: 'Кубик', onTap: () => DiceScreen.open(context)),
+      show('📷', 'Своё фото', 4),
+      show('⭐', 'Избранное', 0),
+    ];
+    switch (cat) {
+      case Cat.projector:
+        return [
+          _FunTile(emoji: '😈', label: 'С пультом', onTap: () => _withDevice(1)),
+          ...screen,
+        ];
+      case Cat.tv:
+        return [
+          _FunTile(emoji: '😈', label: 'С пультом', onTap: () => _withDevice(1)),
+          ...screen,
+        ];
+      case Cat.phone:
+        return [
+          _FunTile(emoji: '💨', label: 'Пук', onTap: _fart),
+          _FunTile(emoji: '📲', label: 'Пук другу', onTap: () => _withDevice(0)),
+          _FunTile(
+            emoji: '🔦',
+            label: TorchDisco.running ? 'Стоп диско' : 'Диско-фонарик',
+            onTap: () {
+              TorchDisco.toggle();
+              setState(() {});
+            },
+          ),
+          show('🔊', 'Звуки', 3),
+          _FunTile(emoji: '🎲', label: 'Кубик', onTap: () => DiceScreen.open(context)),
+          _FunTile(emoji: '🎡', label: 'Колесо удачи', onTap: () => openWheel(context)),
+        ];
+    }
+  }
+
+  Widget _grid(List<Widget> tiles) => GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 1.05,
+        children: tiles,
+      );
+
+  Widget _cardsCarousel(List<Device> list) {
+    if (list.isEmpty) return const SizedBox();
+    return Column(
+      children: [
+        SizedBox(
+          height: 236,
+          child: PageView.builder(
+            controller: _cards,
+            itemCount: list.length,
+            onPageChanged: (i) {
+              Haptics.select();
+              setState(() => _page = i);
+            },
+            itemBuilder: (context, i) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: HeroCard(
+                key: ValueKey(list[i].id),
+                device: list[i],
+                onOpen: () => openDevice(context, list[i]),
+                onMenu: () => deviceMenu(context, list[i]),
+              ),
+            ),
+          ),
+        ),
+        if (list.length > 1) ...[
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < list.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == _page ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(color: i == _page ? Pal.text : Pal.faint, borderRadius: BorderRadius.circular(3)),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _nearby() {
+    final net = NetScan.instance;
+    return ValueListenableBuilder<List<FoundDevice>>(
+      valueListenable: net.found,
+      builder: (context, found, _) {
+        final fresh = found.where((f) => cat.hasFound(f) && !Storage.instance.devices.any((d) => d.ip == f.ip)).toList();
+        if (fresh.isEmpty) return const SizedBox();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionTitle('Рядом'),
+            Group(children: [
+              for (final f in fresh)
+                Cell(
+                  leading: deviceBadge(Device(id: '', name: f.name, ip: f.ip, type: f.type)),
+                  title: f.name,
+                  subtitle: f.ip,
+                  trailing: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(20)),
+                    child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                  ),
+                  onTap: () => _addAndOpen(
+                    context,
+                    Device(id: DateTime.now().microsecondsSinceEpoch.toString(), name: f.name, ip: f.ip, type: f.type),
+                  ),
+                ),
+            ]),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _devices;
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: () => NetScan.instance.scan(force: true),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(0, 6, 0, 120),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: LargeHeader(
+                title: cat.title,
+                actions: [
+                  if (cat != Cat.phone) GlassIconButton(icon: Icons.cast_rounded, onTap: () => showCastSheet(context)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _cardsCarousel(list),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SectionTitle(list.isEmpty ? 'Подключить' : 'Добавить ещё'),
+                  _grid(_addTiles()),
+                  _nearby(),
+                  const SectionTitle('Приколы'),
+                  _grid(_funTiles()),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandTile extends StatelessWidget {
+  const _BrandTile({required this.name, required this.color, required this.onTap, this.icon});
+  final String name;
+  final Color color;
+  final IconData? icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      scale: 0.94,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Pal.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Pal.line, width: 0.7),
+        ),
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null)
+              IconBadge(icon: icon, color: color, size: 44)
+            else
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: color.withAlpha(40), shape: BoxShape.circle),
+                child: Text(name.substring(0, 1),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 20, fontFamily: 'InterDisplay')),
+              ),
+            const SizedBox(height: 8),
+            Text(name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Pal.text)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FunTile extends StatelessWidget {
+  const _FunTile({required this.emoji, required this.label, required this.onTap});
+  final String emoji;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      scale: 0.92,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Pal.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Pal.line, width: 0.7),
+        ),
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 30)),
+            const SizedBox(height: 8),
+            Text(label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Pal.text)),
+          ],
+        ),
+      ),
+    );
+  }
+}

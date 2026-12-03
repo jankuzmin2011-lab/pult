@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../drivers/driver.dart';
+import '../drivers/ir_driver.dart';
 import '../drivers/phone_driver.dart';
 import '../models.dart';
 import '../phone/receiver_screen.dart';
@@ -18,9 +19,9 @@ import 'kit.dart';
 import 'remote_screen.dart';
 
 /// Открыть пульт устройства.
-Future<void> openDevice(BuildContext context, Device d) async {
+Future<void> openDevice(BuildContext context, Device d, {int tab = 0}) async {
   Storage.instance.lastDeviceId = d.id;
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RemoteScreen(device: d)));
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RemoteScreen(device: d, initialTab: tab)));
 }
 
 /// «Подключить»: один экран для всего.
@@ -177,7 +178,7 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
               child: Icon(icon, color: color, size: 25),
             ),
             const SizedBox(height: 7),
-            Text(label, style: const TextStyle(fontSize: 12.5, color: Pal.text, fontWeight: FontWeight.w500)),
+            Text(label, style: TextStyle(fontSize: 12.5, color: Pal.text, fontWeight: FontWeight.w500)),
           ],
         ),
       ),
@@ -324,7 +325,7 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
                 IconBadge(icon: Icons.lightbulb_rounded, color: Pal.yellow, size: 36),
                 SizedBox(width: 12),
@@ -332,7 +333,7 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
               ],
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               '1. «Подключить» — Пульт сам найдёт технику рядом.\n'
               '2. Нажмите на карточку — откроется пульт. Кнопки на карточке работают сразу.\n'
               '3. Вкладка «Приколы» — картинки, звуки и анимации на экран.',
@@ -556,6 +557,10 @@ class _QuickActionsState extends State<QuickActions> {
     final d = _d;
     try {
       if (!await d.ensureConnected()) {
+        if (widget.device.type != DeviceType.ir && await IrFallback.send(widget.device, k)) {
+          if (mounted) snack(context, 'Отправлено по ИК');
+          return;
+        }
         Haptics.error();
         final m = d.status.value.message;
         if (mounted) snack(context, m.isEmpty ? 'Не получилось подключиться. Откройте пульт.' : cleanTitle(m));
@@ -591,6 +596,7 @@ class _QuickActionsState extends State<QuickActions> {
             width: 48,
             height: 48,
             tint: tint,
+            dark: true,
             child: Center(child: Icon(icon, color: Colors.white, size: 22)),
           ),
           const SizedBox(height: 4),
@@ -627,6 +633,7 @@ class _QuickActionsState extends State<QuickActions> {
       ];
     }
     return GlassLayer(
+      dark: true,
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: keys),
     );
   }
@@ -669,7 +676,7 @@ class _DevicesPageState extends State<DevicesPage> with _DevicesListener<Devices
                   onLongPress: () => deviceMenu(context, d),
                   trailing: GestureDetector(
                     onTap: () => deviceMenu(context, d),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(6),
                       child: Icon(Icons.more_horiz_rounded, color: Pal.muted),
                     ),
@@ -746,7 +753,7 @@ class _MorePageState extends State<MorePage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
         children: [
-          const LargeHeader(title: 'Ещё'),
+          LargeHeader(title: 'Ещё'),
           const SizedBox(height: 14),
           Group(children: [
             Cell(
@@ -756,7 +763,7 @@ class _MorePageState extends State<MorePage> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen())),
             ),
             Cell(
-              leading: const IconBadge(
+              leading: IconBadge(
                 color: Pal.accent,
                 child: SizedBox(width: 21, height: 21, child: CustomPaint(painter: ProjectorGlyph(Pal.accentLight))),
               ),
@@ -764,6 +771,21 @@ class _MorePageState extends State<MorePage> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EpsonSetupScreen())),
             ),
           ]),
+          const SectionTitle('Тема'),
+          Glass(
+            padding: const EdgeInsets.all(12),
+            child: GlassLayer(
+              child: GlassSegmented(
+                labels: const ['Авто', 'Светлая', 'Тёмная'],
+                index: _s.themeMode.clamp(0, 2).toInt(),
+                onChanged: (i) {
+                  _s.themeMode = i;
+                  setState(() {});
+                  ThemeCtl.apply();
+                },
+              ),
+            ),
+          ),
           const SectionTitle('Стекло'),
           Glass(
             padding: const EdgeInsets.all(12),
@@ -807,7 +829,7 @@ class _MorePageState extends State<MorePage> {
             ),
           ]),
           const SizedBox(height: 28),
-          const Center(child: Text('Пульт 6.1', style: T.caption)),
+          Center(child: Text('Пульт 7.0', style: T.caption)),
         ],
       ),
     );

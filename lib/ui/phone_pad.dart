@@ -77,7 +77,7 @@ class _PhonePadState extends State<PhonePad> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Pal.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                style: TextStyle(color: Pal.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
           ],
         ),
       ),

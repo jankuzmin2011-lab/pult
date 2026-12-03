@@ -82,7 +82,7 @@ class _BtSetupScreenState extends State<BtSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Bluetooth-пульт', style: T.headline), centerTitle: true),
+      appBar: AppBar(title: Text('Bluetooth-пульт', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
@@ -99,7 +99,7 @@ class _BtSetupScreenState extends State<BtSetupScreen> {
             ),
           ),
           if (_msg.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 12), child: Text(_msg, style: const TextStyle(color: Pal.muted))),
+            Padding(padding: const EdgeInsets.only(top: 12), child: Text(_msg, style: TextStyle(color: Pal.muted))),
           if (_devices.isNotEmpty) const SectionTitle('Выбери телевизор'),
           for (final d in _devices)
             Padding(
@@ -115,7 +115,7 @@ class _BtSetupScreenState extends State<BtSetupScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(d.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
-                          Text(d.bonded ? 'уже сопряжено' : 'рядом', style: const TextStyle(color: Pal.muted, fontSize: 12)),
+                          Text(d.bonded ? 'уже сопряжено' : 'рядом', style: TextStyle(color: Pal.muted, fontSize: 12)),
                         ],
                       ),
                     ),

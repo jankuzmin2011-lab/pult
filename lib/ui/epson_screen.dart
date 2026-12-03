@@ -80,7 +80,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
   Widget _step(int n, String title, String text) => Cell(
         leading: IconBadge(
           color: Pal.accent,
-          child: Text('$n', style: const TextStyle(color: Pal.accentLight, fontWeight: FontWeight.w700, fontSize: 16)),
+          child: Text('$n', style: TextStyle(color: Pal.accentLight, fontWeight: FontWeight.w700, fontSize: 16)),
         ),
         title: title,
         chevron: false,
@@ -100,7 +100,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('В меню проектора', style: T.title),
+              Text('В меню проектора', style: T.title),
               const SizedBox(height: 12),
               Group(children: [
                 _step(1, 'Сеть → LAN / Wi-Fi', 'Вкл.'),
@@ -119,7 +119,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
   Widget build(BuildContext context) {
     final p = _ports;
     return Scaffold(
-      appBar: AppBar(title: const Text('Проектор Epson', style: T.headline), centerTitle: true),
+      appBar: AppBar(title: Text('Проектор Epson', style: T.headline), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
@@ -138,7 +138,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
                       Group(children: [
                         for (final f in pj)
                           Cell(
-                            leading: const IconBadge(
+                            leading: IconBadge(
                               color: Pal.accent,
                               child: SizedBox(width: 22, height: 22, child: CustomPaint(painter: ProjectorGlyph(Pal.accentLight))),
                             ),
@@ -190,7 +190,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
             ]),
             if (_advice != null) ...[
               const SizedBox(height: 10),
-              Glass(tint: Pal.orange, child: Text(_advice!, style: const TextStyle(color: Pal.text, height: 1.45))),
+              Glass(tint: Pal.orange, child: Text(_advice!, style: TextStyle(color: Pal.text, height: 1.45))),
             ],
             const SizedBox(height: 10),
             WideBtn(

@@ -21,7 +21,7 @@ Widget _dpad(_Has has, KeyPress press) {
       ? Pressable(
           onTap: () => press(k),
           scale: 0.8,
-          child: SizedBox(width: 64, height: 64, child: Icon(i, color: Colors.white, size: 34)),
+          child: SizedBox(width: 64, height: 64, child: Icon(i, color: Pal.text, size: 34)),
         )
       : const SizedBox(width: 64, height: 64);
   return Center(
@@ -48,11 +48,11 @@ Widget _dpad(_Has has, KeyPress press) {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0x24FFFFFF),
-                            border: Border.all(color: const Color(0x33FFFFFF), width: 0.8),
+                            color: Pal.fill,
+                            border: Border.all(color: Pal.line, width: 0.8),
                           ),
-                          child: const Text('OK',
-                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: -0.3)),
+                          child: Text('OK',
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Pal.text, letterSpacing: -0.3)),
                         ),
                       )
                     : const SizedBox(width: 92, height: 92),
@@ -72,7 +72,7 @@ Widget _rocker(String title, {required VoidCallback up, required VoidCallback do
   Widget b(IconData i, VoidCallback f) => Pressable(
         onTap: f,
         scale: 0.8,
-        child: SizedBox(width: 70, height: 62, child: Icon(i, color: Colors.white, size: 28)),
+        child: SizedBox(width: 70, height: 62, child: Icon(i, color: Pal.text, size: 28)),
       );
   return Column(
     children: [
@@ -86,7 +86,7 @@ Widget _rocker(String title, {required VoidCallback up, required VoidCallback do
         ),
       ),
       const SizedBox(height: 8),
-      Text(title, style: const TextStyle(color: Pal.muted, fontSize: 12.5, fontWeight: FontWeight.w500)),
+      Text(title, style: TextStyle(color: Pal.muted, fontSize: 12.5, fontWeight: FontWeight.w500)),
     ],
   );
 }

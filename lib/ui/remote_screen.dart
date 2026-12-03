@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../drivers/driver.dart';
+import '../drivers/ir_driver.dart';
 import '../drivers/phone_driver.dart';
 import '../fun/fun.dart';
 import '../models.dart';
@@ -12,8 +13,11 @@ import 'pads.dart';
 import 'phone_pad.dart';
 
 class RemoteScreen extends StatefulWidget {
-  const RemoteScreen({super.key, required this.device});
+  const RemoteScreen({super.key, required this.device, this.initialTab = 0});
   final Device device;
+
+  /// 0 — пульт, 1 — приколы.
+  final int initialTab;
 
   @override
   State<RemoteScreen> createState() => _RemoteScreenState();
@@ -21,7 +25,7 @@ class RemoteScreen extends StatefulWidget {
 
 class _RemoteScreenState extends State<RemoteScreen> {
   late final RemoteDriver _driver = DriverPool.acquire(widget.device);
-  int _tab = 0;
+  late int _tab = widget.initialTab;
   late final FunRunner _runner = FunRunner(_driver)
     ..onStart = (t) => Storage.instance.log(t.emoji, '${t.title} • ${widget.device.name}');
   final _codeCtrl = TextEditingController();
@@ -63,11 +67,29 @@ class _RemoteScreenState extends State<RemoteScreen> {
   }
 
   Future<void> _press(RKey k) async {
+    final drv = _driver;
+    final backup = IrFallback.brandOf(widget.device) != null && widget.device.type != DeviceType.ir;
+    // Проектор не на связи по Wi-Fi (выключен / другая сеть) — сразу ИК.
+    if (backup && drv.st != ConnState.connected && await IrFallback.send(widget.device, k)) {
+      if (mounted) snack(context, 'Отправлено по ИК');
+      return;
+    }
     try {
-      await _driver.send(k);
+      await drv.send(k);
     } catch (e) {
+      if (backup && await IrFallback.send(widget.device, k)) {
+        if (mounted) snack(context, 'Wi-Fi не ответил — отправил по ИК');
+        return;
+      }
       if (mounted) snack(context, netError(e));
     }
+  }
+
+  Future<void> _irPowerOn() async {
+    Haptics.medium();
+    final ok = await IrFallback.send(widget.device, RKey.power);
+    if (!mounted) return;
+    snack(context, ok ? 'Включаю по ИК… Подождите 30 секунд и нажмите «Повторить»' : 'В телефоне нет ИК-передатчика');
   }
 
   Future<void> _askPassword() async {
@@ -103,7 +125,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Код с экрана телевизора', style: T.headline),
+            Text('Код с экрана телевизора', style: T.headline),
             const SizedBox(height: 12),
             TextField(
               controller: _codeCtrl,
@@ -173,12 +195,49 @@ class _RemoteScreenState extends State<RemoteScreen> {
     );
   }
 
+  Widget _variantChip(IrDriver drv) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Center(
+        child: Pressable(
+          onTap: () async {
+            await drv.nextVariant();
+            if (mounted) setState(() {});
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: Pal.line)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.sync_rounded, size: 18, color: Pal.accentLight),
+                const SizedBox(width: 6),
+                Text('Не реагирует? Код ${drv.variant + 1} из ${drv.variantCount}',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: Pal.text)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _statusArea(ConnStatus s) {
     if (s.state == ConnState.connected) return const SizedBox();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StatusBanner(status: s, onRetry: _reconnect),
+        if (s.state == ConnState.error && IrFallback.brandOf(widget.device) != null && widget.device.type != DeviceType.ir)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: WideBtn(
+              text: 'Включить по ИК',
+              icon: Icons.power_settings_new_rounded,
+              color: Pal.green,
+              onTap: _irPowerOn,
+            ),
+          ),
         if (s.state == ConnState.error && _driver.needsPassword)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -236,6 +295,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                             children: [
                               status(),
                               const SizedBox(height: 20),
+                              if (drv is IrDriver && drv.variantCount > 1) _variantChip(drv),
                               _Pad(device: d, driver: drv, press: _press, state: drv.st),
                               AllButtons(driver: drv),
                             ],

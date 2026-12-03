@@ -11,21 +11,26 @@ import 'glass.dart';
 export 'glass.dart';
 
 class Pal {
-  static const Color bg = Color(0xFF050608);
-  static const Color surface = Color(0xFF111216); // карточки
-  static const Color surface2 = Color(0xFF1A1B21); // внутри карточек
-  static const Color surface3 = Color(0xFF25262E);
-  static const Color sheet = Color(0xFF141519);
-  static const Color card = Color(0x14FFFFFF);
-  static const Color card2 = Color(0x1FFFFFFF);
-  static const Color line = Color(0x17FFFFFF);
+  /// Тёмная тема сейчас или светлая.
+  static bool dark = true;
 
-  static const Color text = Color(0xFFF5F5F7);
-  static const Color muted = Color(0xFF8E8E93);
-  static const Color faint = Color(0xFF55555E);
+  static Color get bg => dark ? const Color(0xFF050608) : const Color(0xFFF2F2F7);
+  static Color get surface => dark ? const Color(0xFF111216) : const Color(0xFFFFFFFF);
+  static Color get surface2 => dark ? const Color(0xFF1A1B21) : const Color(0xFFF0F0F4);
+  static Color get surface3 => dark ? const Color(0xFF25262E) : const Color(0xFFE4E4EA);
+  static Color get sheet => dark ? const Color(0xFF141519) : const Color(0xFFF7F7FA);
+  static Color get card => dark ? const Color(0x14FFFFFF) : const Color(0x0A000000);
+  static Color get card2 => dark ? const Color(0x1FFFFFFF) : const Color(0x12000000);
+  static Color get line => dark ? const Color(0x17FFFFFF) : const Color(0x1A000000);
+  /// Подсветка выбранного (на стекле).
+  static Color get fill => dark ? const Color(0x2EFFFFFF) : const Color(0x1A000000);
+
+  static Color get text => dark ? const Color(0xFFF5F5F7) : const Color(0xFF111114);
+  static Color get muted => dark ? const Color(0xFF8E8E93) : const Color(0xFF6C6C72);
+  static Color get faint => dark ? const Color(0xFF55555E) : const Color(0xFFB0B0B6);
+  static Color get accentLight => dark ? const Color(0xFF5EADFF) : const Color(0xFF0A6FDF);
 
   static const Color accent = Color(0xFF0A84FF);
-  static const Color accentLight = Color(0xFF5EADFF);
   static const Color blue = Color(0xFF0A84FF);
   static const Color green = Color(0xFF30D158);
   static const Color red = Color(0xFFFF453A);
@@ -45,16 +50,44 @@ class Pal {
   static const List<Color> gGold = [Color(0xFF3D2806), Color(0xFFFF9F0A)];
 }
 
+/// Переключение темы: светлая / тёмная / как в системе.
+class ThemeCtl {
+  static final ValueNotifier<int> version = ValueNotifier<int>(0);
+
+  static bool _systemDark() =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+
+  /// Пересчитать тему и перерисовать приложение.
+  static void apply() {
+    var mode = 0;
+    try {
+      mode = Storage.instance.themeMode;
+    } catch (_) {}
+    final dark = mode == 2 || (mode == 0 && _systemDark());
+    final changed = dark != Pal.dark;
+    Pal.dark = dark;
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+      statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+      systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+    ));
+    if (changed) version.value++;
+  }
+}
+
 /// Стили текста.
 class T {
-  static const TextStyle large = TextStyle(
+  static TextStyle get large => TextStyle(
       fontFamily: 'InterDisplay', fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.9, height: 1.1, color: Pal.text);
-  static const TextStyle title = TextStyle(
+  static TextStyle get title => TextStyle(
       fontFamily: 'InterDisplay', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: Pal.text);
-  static const TextStyle headline = TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: Pal.text);
-  static const TextStyle body = TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: -0.2, color: Pal.text);
-  static const TextStyle sub = TextStyle(fontSize: 13.5, letterSpacing: -0.1, color: Pal.muted, height: 1.3);
-  static const TextStyle caption = TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Pal.muted);
+  static TextStyle get headline => TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: Pal.text);
+  static TextStyle get body => TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: -0.2, color: Pal.text);
+  static TextStyle get sub => TextStyle(fontSize: 13.5, letterSpacing: -0.1, color: Pal.muted, height: 1.3);
+  static TextStyle get caption => TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Pal.muted);
 }
 
 // ---------- Вибро-отклик ----------
@@ -190,13 +223,15 @@ class _SlideTransitions extends PageTransitionsBuilder {
 }
 
 ThemeData buildTheme() {
-  const scheme = ColorScheme.dark(
+  final d = Pal.dark;
+  final base = d ? const ColorScheme.dark() : const ColorScheme.light();
+  final scheme = base.copyWith(
     primary: Pal.accent,
     onPrimary: Colors.white,
     secondary: Pal.accent,
     onSecondary: Colors.white,
-    secondaryContainer: Color(0xFF1B2B44),
-    onSecondaryContainer: Colors.white,
+    secondaryContainer: d ? const Color(0xFF1B2B44) : const Color(0xFFDCEBFF),
+    onSecondaryContainer: Pal.text,
     surface: Colors.transparent,
     onSurface: Pal.text,
     onSurfaceVariant: Pal.muted,
@@ -211,14 +246,14 @@ ThemeData buildTheme() {
   );
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: d ? Brightness.dark : Brightness.light,
     colorScheme: scheme,
     fontFamily: 'Inter',
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Pal.sheet,
     dividerColor: Pal.line,
     splashFactory: NoSplash.splashFactory,
-    highlightColor: const Color(0x10FFFFFF),
+    highlightColor: Pal.card,
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: _SlideTransitions(),
       TargetPlatform.iOS: _SlideTransitions(),
@@ -237,7 +272,9 @@ class AppBackground extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: RepaintBoundary(child: CustomPaint(painter: _BgPainter(tint ?? const Color(0xFF2A4A78)))),
+          child: RepaintBoundary(
+            child: CustomPaint(painter: _BgPainter(tint ?? (Pal.dark ? const Color(0xFF2A4A78) : const Color(0xFF8FB8FF)), Pal.dark)),
+          ),
         ),
         child,
       ],
@@ -246,8 +283,9 @@ class AppBackground extends StatelessWidget {
 }
 
 class _BgPainter extends CustomPainter {
-  const _BgPainter(this.tint);
+  const _BgPainter(this.tint, this.dark);
   final Color tint;
+  final bool dark;
 
   @override
   void paint(Canvas c, Size s) {
@@ -259,7 +297,7 @@ class _BgPainter extends CustomPainter {
         ..shader = RadialGradient(
           center: const Alignment(-0.6, -1.15),
           radius: 1.25,
-          colors: [tint.withAlpha(150), tint.withAlpha(40), tint.withAlpha(0)],
+          colors: [tint.withAlpha(dark ? 150 : 110), tint.withAlpha(dark ? 40 : 30), tint.withAlpha(0)],
           stops: const [0, 0.45, 1],
         ).createShader(rect),
     );
@@ -269,13 +307,13 @@ class _BgPainter extends CustomPainter {
         ..shader = RadialGradient(
           center: const Alignment(1.1, -0.55),
           radius: 0.9,
-          colors: [tint.withAlpha(70), tint.withAlpha(0)],
+          colors: [tint.withAlpha(dark ? 70 : 50), tint.withAlpha(0)],
         ).createShader(rect),
     );
   }
 
   @override
-  bool shouldRepaint(covariant _BgPainter old) => old.tint != tint;
+  bool shouldRepaint(covariant _BgPainter old) => old.tint != tint || old.dark != dark;
 }
 
 // ---------- Общие функции ----------
@@ -284,7 +322,7 @@ void snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(text, style: const TextStyle(color: Pal.text, fontWeight: FontWeight.w500)),
+      content: Text(text, style: TextStyle(color: Pal.text, fontWeight: FontWeight.w500)),
       backgroundColor: Pal.surface3,
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
@@ -295,7 +333,7 @@ void snack(BuildContext context, String text) {
 
 InputDecoration fieldDecoration(String hint) => InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Pal.faint),
+      hintStyle: TextStyle(color: Pal.faint),
       filled: true,
       fillColor: Pal.surface2,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -528,7 +566,7 @@ class Cell extends StatelessWidget {
               ),
               if (trailing != null) ...[const SizedBox(width: 8), trailing!],
               if (trailing == null && chevron && onTap != null)
-                const Icon(Icons.chevron_right_rounded, color: Pal.faint, size: 22),
+                Icon(Icons.chevron_right_rounded, color: Pal.faint, size: 22),
             ],
           ),
         ),
@@ -575,7 +613,7 @@ class LargeHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (subtitle != null) Text(subtitle!, style: const TextStyle(color: Pal.muted, fontSize: 15)),
+                if (subtitle != null) Text(subtitle!, style: TextStyle(color: Pal.muted, fontSize: 15)),
                 Text(title, style: T.large),
               ],
             ),
@@ -630,7 +668,7 @@ class BigTile extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+            Icon(Icons.chevron_right_rounded, color: Pal.faint),
           ],
         ),
       ),
@@ -658,7 +696,7 @@ class SectionTitle extends StatelessWidget {
                 Haptics.select();
                 onAction?.call();
               },
-              child: Text(action!, style: const TextStyle(color: Pal.accentLight, fontSize: 15, fontWeight: FontWeight.w500)),
+              child: Text(action!, style: TextStyle(color: Pal.accentLight, fontSize: 15, fontWeight: FontWeight.w500)),
             ),
         ],
       ),
@@ -674,7 +712,7 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Colors.white;
+    final c = color ?? Pal.text;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: c.withAlpha(34), borderRadius: BorderRadius.circular(20)),
@@ -705,7 +743,7 @@ class KeyBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final f = fg ?? Colors.white;
+    final f = fg ?? (color != null ? Colors.white : Pal.text);
     final inner = text != null
         ? Text(text!, style: TextStyle(fontSize: size * 0.28, fontWeight: FontWeight.w600, color: f, letterSpacing: -0.3))
         : Icon(icon, color: f, size: size * 0.4);
@@ -726,7 +764,7 @@ class KeyBtn extends StatelessWidget {
         ),
         if (label != null) ...[
           const SizedBox(height: 6),
-          Text(label!, style: const TextStyle(fontSize: 11.5, color: Pal.muted, fontWeight: FontWeight.w500)),
+          Text(label!, style: TextStyle(fontSize: 11.5, color: Pal.muted, fontWeight: FontWeight.w500)),
         ],
       ],
     );
@@ -761,13 +799,14 @@ class ControlTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               if (ic != null)
-                Icon(ic, color: Colors.white, size: 22)
+                Icon(ic, color: c != null ? Colors.white : Pal.text, size: 22)
               else
                 Text(emoji ?? '', style: const TextStyle(fontSize: 20)),
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: -0.2)),
+                  style: TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600, color: c != null ? Colors.white : Pal.text, letterSpacing: -0.2)),
             ],
           ),
         ),
@@ -820,16 +859,17 @@ class WideBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     final ic = icon ?? emojiIcon(emoji);
     final c = color;
+    final fc = c != null ? Colors.white : Pal.text;
     final row = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (ic != null) ...[Icon(ic, color: Colors.white, size: 21), const SizedBox(width: 8)],
+        if (ic != null) ...[Icon(ic, color: fc, size: 21), const SizedBox(width: 8)],
         if (ic == null && emoji != null) ...[Text(emoji!, style: const TextStyle(fontSize: 18)), const SizedBox(width: 8)],
         Flexible(
           child: Text(text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: -0.2)),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fc, letterSpacing: -0.2)),
         ),
       ],
     );
@@ -918,7 +958,7 @@ class StatusBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.text)),
+                Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.text)),
                 if (msg.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(msg, style: T.sub),
