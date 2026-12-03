@@ -34,6 +34,7 @@ class FunPanel extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
       children: [
+        if (!driver.device.isProjector)
         SizedBox(
           height: 78,
           child: BigTile(

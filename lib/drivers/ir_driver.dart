@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../ir/ir.dart';
+import '../ir/ir_codec.dart';
 import '../models.dart';
 import 'driver.dart';
 
@@ -49,6 +50,25 @@ class IrDriver extends RemoteDriver {
     }
   }
 
+  /// «Отпечаток» сигнала: форма импульсов без мелких отличий записи.
+  /// Две записи одного и того же кода дают одинаковый отпечаток — их шлём один раз.
+  static String _sig(Map<String, dynamic> signal) {
+    final p = encodeIr(signal);
+    if (p == null) return jsonEncode(signal);
+    final d = p.pattern;
+    var i = 0;
+    while (i < d.length && d[i] < 2000) {
+      i++;
+    }
+    final b = StringBuffer();
+    for (var j = i; j < d.length && j < i + 80; j++) {
+      final v = d[j];
+      if (j > i + 2 && v > 6000) break; // конец первого кадра
+      b.write(v < 1000 ? 's' : v < 2000 ? 'm' : v < 3500 ? 'L' : 'H');
+    }
+    return b.toString();
+  }
+
   /// Все разные коды кнопки у всех вариантов (для включения — шлём все).
   List<IrButton> _all(List<String> keyNames) {
     final out = <IrButton>[];
@@ -61,7 +81,7 @@ class IrDriver extends RemoteDriver {
     for (final r in order) {
       for (final b in r.buttons) {
         if (b.key == null || !keyNames.contains(b.key)) continue;
-        if (seen.add(jsonEncode(b.signal))) out.add(b);
+        if (seen.add(_sig(b.signal))) out.add(b);
       }
     }
     return out;
@@ -141,12 +161,34 @@ class IrDriver extends RemoteDriver {
       await connect();
       if (_remote == null) return;
     }
-    if (isSmart && device.extra['irKind'] == 'projector' && (key == RKey.power || key == RKey.powerOn)) {
-      // Включение — самое важное: шлём все известные коды бренда по очереди.
-      final all = _all(key == RKey.powerOn ? const ['powerOn', 'power'] : const ['power', 'powerOn']);
+    if (isSmart && device.extra['irKind'] == 'projector') {
+      // Проекторы одной марки бывают с разными пультами. Шлём все разные коды кнопки
+      // по очереди — проектор реагирует только на свой.
+      final names = switch (key) {
+        RKey.power => const ['power', 'powerOn'],
+        RKey.powerOn => const ['powerOn', 'power'],
+        RKey.powerOff => const ['powerOff', 'power'],
+        RKey.play || RKey.pause => [key.name, 'playPause'],
+        RKey.picMuteOn || RKey.picMuteOff => const ['blank'],
+        RKey.freezeOn || RKey.freezeOff => const ['freeze'],
+        _ => [key.name],
+      };
+      final all = _all(names);
+      if (all.isEmpty) return;
+      if (key == RKey.powerOff) {
+        // выключение: два нажатия (проектор переспрашивает)
+        for (var n = 0; n < 2; n++) {
+          for (final b in all) {
+            if (!await _fire(b)) return;
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+          }
+          if (n == 0) await Future<void>.delayed(const Duration(milliseconds: 1200));
+        }
+        return;
+      }
       for (final b in all) {
         if (!await _fire(b)) return;
-        await Future<void>.delayed(const Duration(milliseconds: 180));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
       }
       return;
     }

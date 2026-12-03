@@ -295,7 +295,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                             children: [
                               status(),
                               const SizedBox(height: 20),
-                              if (drv is IrDriver && drv.variantCount > 1) _variantChip(drv),
+                              if (drv is IrDriver && drv.variantCount > 1 && d.extra['irKind'] != 'projector') _variantChip(drv),
                               _Pad(device: d, driver: drv, press: _press, state: drv.st),
                               AllButtons(driver: drv),
                             ],

@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
+import '../drivers/driver.dart';
+import '../fun/fun.dart';
 import '../ir/ir.dart';
 import '../models.dart';
 import '../phone/receiver_screen.dart';
@@ -14,6 +16,7 @@ import '../screen/sounds.dart';
 import '../util/phone.dart';
 import '../util/scanner.dart';
 import 'bt_setup_screen.dart';
+import 'drivers_factory.dart';
 import 'epson_screen.dart';
 import 'home_pages.dart';
 import 'ir_setup_screen.dart';
@@ -297,10 +300,7 @@ class _CategoryPageState extends State<CategoryPage> {
     ];
     switch (cat) {
       case Cat.projector:
-        return [
-          _FunTile(emoji: '😈', label: 'С пультом', onTap: () => _withDevice(1)),
-          ...screen,
-        ];
+        return const [];
       case Cat.tv:
         return [
           _FunTile(emoji: '😈', label: 'С пультом', onTap: () => _withDevice(1)),
@@ -319,6 +319,7 @@ class _CategoryPageState extends State<CategoryPage> {
             },
           ),
           show('🔊', 'Звуки', 3),
+          _FunTile(emoji: '📢', label: 'Бегущая строка', onTap: () => openMarquee(context)),
           _FunTile(emoji: '🎲', label: 'Кубик', onTap: () => DiceScreen.open(context)),
           _FunTile(emoji: '🎡', label: 'Колесо удачи', onTap: () => openWheel(context)),
         ];
@@ -428,7 +429,7 @@ class _CategoryPageState extends State<CategoryPage> {
               child: LargeHeader(
                 title: cat.title,
                 actions: [
-                  if (cat != Cat.phone) GlassIconButton(icon: Icons.cast_rounded, onTap: () => showCastSheet(context)),
+                  if (cat == Cat.tv) GlassIconButton(icon: Icons.cast_rounded, onTap: () => showCastSheet(context)),
                 ],
               ),
             ),
@@ -443,7 +444,15 @@ class _CategoryPageState extends State<CategoryPage> {
                   _grid(_addTiles()),
                   _nearby(),
                   const SectionTitle('Приколы'),
-                  _grid(_funTiles()),
+                  if (cat == Cat.projector)
+                    list.isEmpty
+                        ? Glass(child: Text('Добавьте проектор — и здесь появятся приколы', style: T.sub))
+                        : ProjectorTricks(
+                            key: ValueKey(list[_page.clamp(0, list.length - 1).toInt()].id),
+                            device: list[_page.clamp(0, list.length - 1).toInt()],
+                          )
+                  else
+                    _grid(_funTiles()),
                 ],
               ),
             ),
@@ -530,6 +539,115 @@ class _FunTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Приколы, которые работают прямо через пульт проектора (ИК или Wi-Fi):
+/// стоп-кадр, чёрный экран, качели громкости и т.д. Одно нажатие — и работает.
+class ProjectorTricks extends StatefulWidget {
+  const ProjectorTricks({super.key, required this.device});
+  final Device device;
+
+  @override
+  State<ProjectorTricks> createState() => _ProjectorTricksState();
+}
+
+class _ProjectorTricksState extends State<ProjectorTricks> {
+  late final RemoteDriver _driver = DriverPool.acquire(widget.device);
+  late final FunRunner _runner = FunRunner(_driver)
+    ..onStart = (t) => Storage.instance.log(t.emoji, '${t.title} · ${widget.device.name}');
+
+  @override
+  void initState() {
+    super.initState();
+    // ИК-пульту нужно загрузить коды, чтобы знать, какие приколы доступны.
+    _driver.ensureConnected().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _runner.dispose();
+    DriverPool.release(widget.device);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tricks = funTricks.where((t) => t.available(_runner)).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ValueListenableBuilder<String?>(
+          valueListenable: _runner.running,
+          builder: (context, running, _) {
+            if (running == null) return const SizedBox();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(20)),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(running, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body)),
+                    Pressable(
+                      onTap: _runner.stop,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(16)),
+                        child: const Text('Стоп', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        if (tricks.isEmpty)
+          Glass(child: Text('Загружаю…', style: T.sub))
+        else
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.05,
+            children: [
+              for (final t in tricks)
+                Pressable(
+                  onTap: () => _runner.start(t),
+                  onLongPress: () => snack(context, t.about),
+                  scale: 0.92,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Pal.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Pal.line, width: 0.7),
+                    ),
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(t.emoji, style: const TextStyle(fontSize: 30)),
+                        const SizedBox(height: 8),
+                        Text(t.title,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Pal.text)),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }
