@@ -8,6 +8,59 @@ import '../ir/ir_codec.dart';
 import '../models.dart';
 import 'driver.dart';
 
+/// Дополнительные имена кнопок пультов проекторов (Epson, NEC и др.),
+/// чтобы работали входы HDMI/USB/LAN, «поиск источника», E-Zoom и т.д.
+const Map<String, String> _aliases = {
+  'sourcesearch': 'nextSource',
+  'search': 'nextSource',
+  'computer': 'pc',
+  'pc': 'pc',
+  'computer1': 'pc',
+  'video': 'video',
+  'hdmi': 'hdmi1',
+  'hdmi1': 'hdmi1',
+  'hdmi2': 'hdmi2',
+  'hdmivideo': 'hdmi1',
+  'usb': 'usb',
+  'lan': 'lan',
+  'network': 'lan',
+  'ezoomin': 'zoomIn',
+  'ezoomup': 'zoomIn',
+  'ezoomout': 'zoomOut',
+  'ezoomdown': 'zoomOut',
+  'zoomin': 'zoomIn',
+  'zoomout': 'zoomOut',
+  'blackscreen': 'blank',
+  'avmute': 'blank',
+  'frezze': 'freeze',
+  'freeze': 'freeze',
+  'dpadup': 'up',
+  'dpaddown': 'down',
+  'dpadleft': 'left',
+  'dpadright': 'right',
+  'clickenter': 'ok',
+  'pgup': 'chUp',
+  'pgdown': 'chDown',
+  'pageup': 'chUp',
+  'pagedown': 'chDown',
+  'standby': 'powerOff',
+  'home': 'home',
+  'aspect': 'aspect',
+  'colormode': 'colorMode',
+  'auto': 'autoAdjust',
+};
+
+/// Все функции, которые делает кнопка (из базы + по её названию).
+Set<String> keyNamesOf(IrButton b) {
+  final out = <String>{};
+  final k = b.key;
+  if (k != null) out.add(k);
+  final n = b.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  final a = _aliases[n];
+  if (a != null) out.add(a);
+  return out;
+}
+
 class IrDriver extends RemoteDriver {
   IrDriver(super.device);
 
@@ -44,8 +97,10 @@ class IrDriver extends RemoteDriver {
     _remote = order.isEmpty ? _remote : order.first;
     for (final r in order) {
       for (final b in r.buttons) {
-        final k = b.key == null ? null : names[b.key!];
-        if (k != null) _keys.putIfAbsent(k, () => b);
+        for (final n in keyNamesOf(b)) {
+          final k = names[n];
+          if (k != null) _keys.putIfAbsent(k, () => b);
+        }
       }
     }
   }
@@ -80,7 +135,7 @@ class IrDriver extends RemoteDriver {
     ];
     for (final r in order) {
       for (final b in r.buttons) {
-        if (b.key == null || !keyNames.contains(b.key)) continue;
+        if (!keyNamesOf(b).any(keyNames.contains)) continue;
         if (seen.add(_sig(b.signal))) out.add(b);
       }
     }
@@ -131,7 +186,7 @@ class IrDriver extends RemoteDriver {
         fail('Коды для ${parts[1]} не найдены.');
         return;
       }
-      int mapped(IrRemote r) => r.buttons.where((b) => b.key != null).length;
+      int mapped(IrRemote r) => r.buttons.where((b) => keyNamesOf(b).isNotEmpty).length;
       _variants = [...list]..sort((a, b) => mapped(b).compareTo(mapped(a)));
       _variant = (int.tryParse(device.extra['irVariant'] ?? '0') ?? 0).clamp(0, _variants.length - 1).toInt();
       _build();
