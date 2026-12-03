@@ -222,13 +222,19 @@ class _CategoryPageState extends State<CategoryPage> {
     Widget brand(String name, Color c) => _BrandTile(name: name, color: c, onTap: () => _brand(name));
     switch (cat) {
       case Cat.projector:
+        // Проекторы — сразу ИК-пульт марки, без настроек.
+        Widget ir(String name, Color c) =>
+            _BrandTile(name: name, color: c, onTap: () => addIrBrand(context, 'projector', name));
         return [
-          brand('Epson', Pal.accent),
-          brand('NEC', Pal.indigo),
-          brand('BenQ', Pal.purple),
-          brand('Optoma', Pal.cyan),
+          ir('Epson', Pal.accent),
+          ir('NEC', Pal.indigo),
+          ir('BenQ', Pal.purple),
+          ir('Optoma', Pal.cyan),
+          ir('Acer', Pal.green),
+          ir('ViewSonic', Pal.orange),
+          ir('Sony', Pal.pink),
+          ir('Panasonic', Pal.accent),
           _BrandTile(name: 'Другая', icon: Icons.more_horiz_rounded, color: Pal.muted, onTap: _otherBrand),
-          _BrandTile(name: 'Поиск Wi-Fi', icon: Icons.wifi_find_rounded, color: Pal.green, onTap: () => connectFlow(context)),
         ];
       case Cat.tv:
         return [
@@ -442,7 +448,7 @@ class _CategoryPageState extends State<CategoryPage> {
                 children: [
                   SectionTitle(list.isEmpty ? 'Подключить' : 'Добавить ещё'),
                   _grid(_addTiles()),
-                  _nearby(),
+                  if (cat != Cat.projector) _nearby(),
                   const SectionTitle('Приколы'),
                   if (cat == Cat.projector)
                     list.isEmpty

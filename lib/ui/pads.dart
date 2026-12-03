@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../drivers/driver.dart';
 import '../drivers/epson.dart';
+import '../drivers/ir_driver.dart';
 import '../drivers/pjlink.dart';
 import 'kit.dart';
 
@@ -120,10 +121,11 @@ class NumberPad extends StatelessWidget {
   }
 }
 
-Widget _expander(BuildContext context, String title, List<Widget> children) {
+Widget _expander(BuildContext context, String title, List<Widget> children, {bool open = false}) {
   return Theme(
     data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
     child: ExpansionTile(
+      initiallyExpanded: open,
       tilePadding: const EdgeInsets.symmetric(horizontal: 4),
       title: Text(title, style: T.headline),
       iconColor: Pal.muted,
@@ -400,7 +402,8 @@ class AllButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final names = driver.namedButtons;
     if (names.isEmpty) return const SizedBox();
-    return _expander(context, 'Все кнопки пульта (${names.length})', [
+    final open = driver.device.isProjector;
+    return _expander(context, 'Все кнопки пульта (${names.length})', open: open, [
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -412,7 +415,7 @@ class AllButtons extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(18)),
-                child: Text(n.replaceAll('_', ' '), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                child: Text(irLabel(n), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Pal.text)),
               ),
             ),
         ],

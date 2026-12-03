@@ -35,7 +35,7 @@ class IrBlaster {
     final pattern = <int>[
       9000, 2250, 560, 45000, // «разбудить» приёмник
       ...body,
-      if (isNec) ...[40000, 9000, 2250, 560, 96000, 9000, 2250, 560],
+      if (isNec) ...[40000, 9000, 2250, 560],
     ];
     try {
       await _ch.invokeMethod<bool>('transmit', {'freq': p.frequency, 'pattern': pattern});

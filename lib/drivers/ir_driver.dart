@@ -168,7 +168,29 @@ class IrDriver extends RemoteDriver {
   }
 
   @override
-  List<String> get namedButtons => [for (final b in _remote?.buttons ?? const <IrButton>[]) b.name];
+  List<String> get namedButtons {
+    if (!isSmart || _variants.isEmpty) return [for (final b in _remote?.buttons ?? const <IrButton>[]) b.name];
+    // Умный пульт: кнопки всех вариантов без повторов (по смыслу названия).
+    final seen = <String>{};
+    final out = <String>[];
+    for (final r in _ordered) {
+      for (final b in r.buttons) {
+        if (seen.add(_norm(b.name))) out.add(b.name);
+      }
+    }
+    return out;
+  }
+
+  static String _norm(String n) {
+    final k = n.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    return _aliases[k] ?? k;
+  }
+
+  List<IrRemote> get _ordered => [
+        if (_variants.isNotEmpty) _variants[_variant],
+        for (var i = 0; i < _variants.length; i++)
+          if (i != _variant) _variants[i],
+      ];
 
   @override
   Future<void> connect() async {
@@ -243,7 +265,7 @@ class IrDriver extends RemoteDriver {
       }
       for (final b in all) {
         if (!await _fire(b)) return;
-        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await Future<void>.delayed(const Duration(milliseconds: 70));
       }
       return;
     }
@@ -281,6 +303,21 @@ class IrDriver extends RemoteDriver {
 
   @override
   Future<void> pressNamed(String name) async {
+    if (_remote == null) {
+      await connect();
+    }
+    if (isSmart && _variants.isNotEmpty) {
+      final want = _norm(name);
+      final seen = <String>{};
+      for (final r in _ordered) {
+        for (final b in r.buttons) {
+          if (_norm(b.name) != want || !seen.add(_sig(b.signal))) continue;
+          if (!await _fire(b)) return;
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+        }
+      }
+      return;
+    }
     final r = _remote;
     if (r == null) return;
     for (final b in r.buttons) {
@@ -327,4 +364,72 @@ class IrFallback {
       return false;
     }
   }
+}
+
+
+/// Понятное русское название кнопки ИК-пульта.
+String irLabel(String name) {
+  final k = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  const m = {
+    'power': 'Питание',
+    'standby': 'Ожидание',
+    'sourcesearch': 'Поиск источника',
+    'source': 'Источник',
+    'sources': 'Источник',
+    'computer': 'Компьютер',
+    'pc': 'Компьютер',
+    'video': 'Видео',
+    'svideo': 'S-Video',
+    'hdmi': 'HDMI',
+    'hdmi1': 'HDMI 1',
+    'hdmi2': 'HDMI 2',
+    'usb': 'USB',
+    'lan': 'LAN',
+    'menu': 'Меню',
+    'esc': 'Назад',
+    'back': 'Назад',
+    'enter': 'OK',
+    'ok': 'OK',
+    'clickenter': 'OK',
+    'up': '▲',
+    'down': '▼',
+    'left': '◀',
+    'right': '▶',
+    'dpadup': '▲',
+    'dpaddown': '▼',
+    'dpadleft': '◀',
+    'dpadright': '▶',
+    'pageup': 'Стр. вверх',
+    'pagedown': 'Стр. вниз',
+    'pgup': 'Стр. вверх',
+    'pgdown': 'Стр. вниз',
+    'ezoomin': 'Увеличить',
+    'ezoomout': 'Уменьшить',
+    'ezoomup': 'Увеличить',
+    'ezoomdown': 'Уменьшить',
+    'zoomin': 'Зум +',
+    'zoomout': 'Зум −',
+    'volup': 'Громче',
+    'voldown': 'Тише',
+    'voldn': 'Тише',
+    'mute': 'Без звука',
+    'avmute': 'Чёрный экран',
+    'blackscreen': 'Чёрный экран',
+    'freeze': 'Стоп-кадр',
+    'frezze': 'Стоп-кадр',
+    'help': 'Помощь',
+    'auto': 'Авто',
+    'aspect': 'Формат',
+    'colormode': 'Режим цвета',
+    'home': 'Домой',
+    'split': 'Два экрана',
+    'splitscreen': 'Два экрана',
+    'pointer': 'Указка',
+    'user': 'Польз.',
+    'default': 'Сброс',
+    'play': 'Пуск',
+    'pause': 'Пауза',
+    'stop': 'Стоп',
+  };
+  return m[k] ?? name.replaceAll('_', ' ');
 }

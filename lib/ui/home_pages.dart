@@ -762,14 +762,6 @@ class _MorePageState extends State<MorePage> {
               title: 'Режим «Принимать приколы»',
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen())),
             ),
-            Cell(
-              leading: IconBadge(
-                color: Pal.accent,
-                child: SizedBox(width: 21, height: 21, child: CustomPaint(painter: ProjectorGlyph(Pal.accentLight))),
-              ),
-              title: 'Настроить проектор Epson',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EpsonSetupScreen())),
-            ),
           ]),
           const SectionTitle('Тема'),
           Glass(
@@ -829,7 +821,7 @@ class _MorePageState extends State<MorePage> {
             ),
           ]),
           const SizedBox(height: 28),
-          Center(child: Text('Пульт 7.3', style: T.caption)),
+          Center(child: Text('Пульт 7.4', style: T.caption)),
         ],
       ),
     );
