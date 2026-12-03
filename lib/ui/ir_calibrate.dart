@@ -129,11 +129,11 @@ class IrSetupCard extends StatelessWidget {
                 child: Image.asset('assets/mascot.png', width: 40, height: 40),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text('Настроить пульт · 10 секунд',
-                    style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700, fontSize: 15.5)),
+                    style: TextStyle(color: Pal.on(Pal.brand), fontWeight: FontWeight.w700, fontSize: 15.5)),
               ),
-              const Icon(Icons.chevron_right_rounded, color: Colors.black),
+              Icon(Icons.chevron_right_rounded, color: Pal.on(Pal.brand)),
             ],
           ),
         ),

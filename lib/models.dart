@@ -150,6 +150,10 @@ class Storage {
   bool get saver => _prefs.getBool('saver') ?? false;
   set saver(bool v) => _prefs.setBool('saver', v);
 
+  /// Стиль: 0 — фирменный (обои как иконка), 1 — строгий, 2 — хакер.
+  int get style => _prefs.getInt('style') ?? 0;
+  set style(int v) => _prefs.setInt('style', v);
+
   /// Тема: 0 — как в системе, 1 — светлая, 2 — тёмная.
   int get themeMode => _prefs.getInt('theme') ?? 0;
   set themeMode(int v) => _prefs.setInt('theme', v);

@@ -272,7 +272,7 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                         decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
-                        child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.black)),
+                        child: Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Pal.on(Pal.brand))),
                       ),
                       onTap: () => _quickAdd(f),
                     ),
@@ -746,6 +746,16 @@ class _MorePageState extends State<MorePage> {
     GlassConfig.version.value++;
   }
 
+  Widget _segment(List<String> labels, int index, ValueChanged<int> onChanged) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        child: GlassLayer(child: GlassSegmented(labels: labels, index: index, onChanged: onChanged)),
+      );
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Text(t, style: T.caption),
+      );
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -754,58 +764,51 @@ class _MorePageState extends State<MorePage> {
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
         children: [
           LargeHeader(title: 'Ещё'),
-          const SizedBox(height: 14),
-          Group(children: [
-            Cell(
-              icon: Icons.phonelink_ring_rounded,
-              color: Pal.green,
-              title: 'Режим «Принимать приколы»',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen())),
-            ),
-          ]),
-          const SectionTitle('Тема'),
-          Glass(
-            padding: const EdgeInsets.all(12),
-            child: GlassLayer(
-              child: GlassSegmented(
-                labels: const ['Авто', 'Светлая', 'Тёмная'],
-                index: _s.themeMode.clamp(0, 2).toInt(),
-                onChanged: (i) {
-                  _s.themeMode = i;
-                  setState(() {});
-                  ThemeCtl.apply();
-                },
-              ),
-            ),
-          ),
-          const SectionTitle('Стекло'),
-          Glass(
-            padding: const EdgeInsets.all(12),
+          const SectionTitle('Оформление'),
+          Container(
+            decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(22)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                GlassLayer(
-                  child: GlassSegmented(
-                    labels: const ['Живое', 'Простое', 'Выкл.'],
-                    index: _s.glassMode.clamp(0, 2).toInt(),
-                    onChanged: (i) {
-                      _s.glassMode = i;
-                      setState(() {});
-                      _restyle();
-                    },
-                  ),
-                ),
+                _label('СТИЛЬ'),
+                _segment(const ['Фирменный', 'Строгий', 'Хакер'], _s.style.clamp(0, 2).toInt(), (i) {
+                  _s.style = i;
+                  setState(() {});
+                  ThemeCtl.apply();
+                }),
+                if (_s.style != 2) ...[
+                  _label('ТЕМА'),
+                  _segment(const ['Авто', 'Светлая', 'Тёмная'], _s.themeMode.clamp(0, 2).toInt(), (i) {
+                    _s.themeMode = i;
+                    setState(() {});
+                    ThemeCtl.apply();
+                  }),
+                ],
+                _label('СТЕКЛО'),
+                _segment(const ['Живое', 'Простое', 'Выкл.'], _s.glassMode.clamp(0, 2).toInt(), (i) {
+                  _s.glassMode = i;
+                  setState(() {});
+                  _restyle();
+                }),
               ],
             ),
           ),
-          const SectionTitle('Настройки'),
+          const SectionTitle('Отклик и батарея'),
           Group(children: [
-            _switch(Icons.vibration_rounded, Pal.purple, 'Вибрация', null, _s.haptics,
-                (v) => _s.haptics = v),
+            _switch(Icons.vibration_rounded, Pal.purple, 'Вибрация', null, _s.haptics, (v) => _s.haptics = v),
             _switch(Icons.battery_saver_rounded, Pal.yellow, 'Экономия батареи', null, _s.saver, (v) {
               _s.saver = v;
               _restyle();
             }),
+          ]),
+          const SectionTitle('Режимы'),
+          Group(children: [
+            Cell(
+              icon: Icons.phonelink_ring_rounded,
+              color: Pal.green,
+              title: 'Принимать приколы',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiverScreen())),
+            ),
           ]),
           const SectionTitle('Данные'),
           Group(children: [
@@ -820,8 +823,19 @@ class _MorePageState extends State<MorePage> {
               },
             ),
           ]),
-          const SizedBox(height: 28),
-          Center(child: Text('Пульт 8.0', style: T.caption)),
+          const SizedBox(height: 30),
+          Center(
+            child: Column(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.asset('assets/mascot.png', width: 64, height: 64),
+                ),
+                const SizedBox(height: 8),
+                Text('Пульт 9.0', style: T.caption),
+              ],
+            ),
+          ),
         ],
       ),
     );

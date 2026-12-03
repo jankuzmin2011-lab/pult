@@ -112,7 +112,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
           : Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
-              child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.black)),
+              child: Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Pal.on(Pal.brand))),
             ),
       onTap: () => _finish(f.ip, f.type, f.name),
     );

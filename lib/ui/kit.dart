@@ -1,5 +1,7 @@
 // Дизайн-система: спокойный тёмный стиль как в банковских приложениях,
 // карточки-списки, шрифт Inter и настоящее «жидкое стекло» для кнопок и меню.
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,25 +16,34 @@ class Pal {
   /// Тёмная тема сейчас или светлая.
   static bool dark = true;
 
-  static Color get bg => dark ? const Color(0xFF050608) : const Color(0xFFF2F2F7);
-  static Color get surface => dark ? const Color(0xFF111216) : const Color(0xFFFFFFFF);
-  static Color get surface2 => dark ? const Color(0xFF1A1B21) : const Color(0xFFF0F0F4);
-  static Color get surface3 => dark ? const Color(0xFF25262E) : const Color(0xFFE4E4EA);
-  static Color get sheet => dark ? const Color(0xFF141519) : const Color(0xFFF7F7FA);
-  static Color get card => dark ? const Color(0x14FFFFFF) : const Color(0x0A000000);
-  static Color get card2 => dark ? const Color(0x1FFFFFFF) : const Color(0x12000000);
-  static Color get line => dark ? const Color(0x17FFFFFF) : const Color(0x1A000000);
+  /// Стиль: 0 — фирменный (обои как иконка), 1 — строгий, 2 — хакер.
+  static int style = 0;
+  static bool get hacker => style == 2;
+  static bool get yellowWall => style == 0 && !dark;
+
+  static Color _p(int darkC, int lightC, int hackC) => Color(hacker ? hackC : (dark ? darkC : lightC));
+
+  static Color get bg => _p(0xFF050608, 0xFFF2F2F7, 0xFF000000);
+  static Color get surface => _p(0xFF111216, 0xFFFFFFFF, 0xFF06110A);
+  static Color get surface2 => _p(0xFF1A1B21, 0xFFF0F0F4, 0xFF0B1A10);
+  static Color get surface3 => _p(0xFF25262E, 0xFFE4E4EA, 0xFF132619);
+  static Color get sheet => _p(0xFF141519, 0xFFF7F7FA, 0xFF07130C);
+  static Color get card => _p(0x14FFFFFF, 0x0A000000, 0x1439FF88);
+  static Color get card2 => _p(0x1FFFFFFF, 0x12000000, 0x2239FF88);
+  static Color get line => _p(0x17FFFFFF, 0x1A000000, 0x2639FF88);
+
   /// Подсветка выбранного (на стекле).
-  static Color get fill => dark ? const Color(0x2EFFFFFF) : const Color(0x1A000000);
+  static Color get fill => _p(0x2EFFFFFF, 0x1A000000, 0x3339FF88);
 
-  static Color get text => dark ? const Color(0xFFF5F5F7) : const Color(0xFF111114);
-  static Color get muted => dark ? const Color(0xFF8E8E93) : const Color(0xFF6C6C72);
-  static Color get faint => dark ? const Color(0xFF55555E) : const Color(0xFFB0B0B6);
-  /// Фирменный жёлтый (как на иконке) — для ссылок и выбранного: в светлой теме темнее.
-  static Color get accentLight => dark ? const Color(0xFFFFDD2D) : const Color(0xFF7A5F00);
+  static Color get text => _p(0xFFF5F5F7, 0xFF111114, 0xFFC9FFDB);
+  static Color get muted => yellowWall ? const Color(0xFF6A5A2C) : _p(0xFF8E8E93, 0xFF6C6C72, 0xFF5BAF78);
+  static Color get faint => yellowWall ? const Color(0xFFB9A56C) : _p(0xFF55555E, 0xFFB0B0B6, 0xFF2D6B43);
 
-  /// Фирменный жёлтый для главных кнопок (текст на нём — чёрный).
-  static const Color brand = Color(0xFFFFDD2D);
+  /// Цвет ссылок и выбранного.
+  static Color get accentLight => yellowWall ? const Color(0xFF111114) : _p(0xFFFFDD2D, 0xFF7A5F00, 0xFF39FF88);
+
+  /// Главные кнопки: жёлтые (на жёлтых обоях — чёрные, у хакера — зелёные).
+  static Color get brand => yellowWall ? const Color(0xFF16161A) : (hacker ? const Color(0xFF39FF88) : const Color(0xFFFFDD2D));
 
   /// Цвета плиток приколов.
   static const List<Color> tiles = [
@@ -81,12 +92,15 @@ class ThemeCtl {
   /// Пересчитать тему и перерисовать приложение.
   static void apply() {
     var mode = 0;
+    var style = 0;
     try {
       mode = Storage.instance.themeMode;
+      style = Storage.instance.style;
     } catch (_) {}
-    final dark = mode == 2 || (mode == 0 && _systemDark());
-    final changed = dark != Pal.dark;
+    final dark = style == 2 || mode == 2 || (mode == 0 && _systemDark());
+    final changed = dark != Pal.dark || style != Pal.style;
     Pal.dark = dark;
+    Pal.style = style;
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       systemNavigationBarColor: Colors.transparent,
@@ -101,10 +115,12 @@ class ThemeCtl {
 
 /// Стили текста.
 class T {
+  static String get _display => Pal.hacker ? 'monospace' : 'InterDisplay';
+
   static TextStyle get large => TextStyle(
-      fontFamily: 'InterDisplay', fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.9, height: 1.1, color: Pal.text);
+      fontFamily: _display, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.9, height: 1.1, color: Pal.text);
   static TextStyle get title => TextStyle(
-      fontFamily: 'InterDisplay', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: Pal.text);
+      fontFamily: _display, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: Pal.text);
   static TextStyle get headline => TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: Pal.text);
   static TextStyle get body => TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: -0.2, color: Pal.text);
   static TextStyle get sub => TextStyle(fontSize: 13.5, letterSpacing: -0.1, color: Pal.muted, height: 1.3);
@@ -294,7 +310,13 @@ class AppBackground extends StatelessWidget {
       children: [
         Positioned.fill(
           child: RepaintBoundary(
-            child: CustomPaint(painter: _BgPainter(tint ?? (Pal.dark ? const Color(0xFF2A4A78) : const Color(0xFF8FB8FF)), Pal.dark)),
+            child: CustomPaint(
+              painter: Pal.hacker
+                  ? const _MatrixPainter()
+                  : Pal.style == 0
+                      ? _IconWallPainter(Pal.dark)
+                      : _BgPainter(tint ?? (Pal.dark ? const Color(0xFF2A4A78) : const Color(0xFF8FB8FF)), Pal.dark),
+            ),
           ),
         ),
         child,
@@ -335,6 +357,124 @@ class _BgPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BgPainter old) => old.tint != tint || old.dark != dark;
+}
+
+/// Обои «как иконка»: жёлтые (или ночные) с маленькими пультами, облачками и волнами.
+class _IconWallPainter extends CustomPainter {
+  const _IconWallPainter(this.dark);
+  final bool dark;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final rect = Offset.zero & s;
+    if (dark) {
+      c.drawRect(rect, Paint()..color = const Color(0xFF0D0D11));
+      c.drawRect(
+        rect,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(-0.5, -1.1),
+            radius: 1.25,
+            colors: [Color(0x66FFC800), Color(0x16FF9F0A), Color(0x00FF9F0A)],
+            stops: [0, 0.5, 1],
+          ).createShader(rect),
+      );
+    } else {
+      c.drawRect(
+        rect,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(-0.45, -0.7),
+            radius: 1.5,
+            colors: [Color(0xFFFFE45C), Color(0xFFFFC800), Color(0xFFFF9F0A)],
+            stops: [0, 0.6, 1],
+          ).createShader(rect),
+      );
+    }
+    final ink = dark ? const Color(0x14FFD60A) : const Color(0x16000000);
+    final line = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final fill = Paint()..color = ink;
+    final rnd = math.Random(7);
+    const cell = 112.0;
+    var row = 0;
+    for (var y = -cell / 2; y < s.height + cell; y += cell, row++) {
+      for (var x = -cell / 2 + (row.isOdd ? cell / 2 : 0); x < s.width + cell; x += cell) {
+        c.save();
+        c.translate(x + rnd.nextDouble() * 30 - 15, y + rnd.nextDouble() * 30 - 15);
+        c.rotate((rnd.nextDouble() - 0.5) * 0.9);
+        switch (rnd.nextInt(4)) {
+          case 0: // пультик с глазами
+            c.drawRRect(
+                RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 22, height: 48), const Radius.circular(11)),
+                line);
+            c.drawCircle(const Offset(-4.5, -8), 3.5, fill);
+            c.drawCircle(const Offset(5, -8), 3.5, fill);
+            c.drawArc(Rect.fromCenter(center: const Offset(0, 2), width: 12, height: 9), 0.2, math.pi - 0.4, false, line);
+          case 1: // облачко
+            c.drawCircle(const Offset(-8, 3), 8, fill);
+            c.drawCircle(const Offset(4, -3), 10, fill);
+            c.drawCircle(const Offset(14, 4), 7, fill);
+          case 2: // ИК-волны
+            c.drawArc(Rect.fromCircle(center: Offset.zero, radius: 8), -2.4, 1.6, false, line);
+            c.drawArc(Rect.fromCircle(center: Offset.zero, radius: 16), -2.4, 1.6, false, line);
+          default: // искорка
+            c.drawLine(const Offset(-7, 0), const Offset(7, 0), line);
+            c.drawLine(const Offset(0, -7), const Offset(0, 7), line);
+        }
+        c.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _IconWallPainter old) => old.dark != dark;
+}
+
+/// Обои хакера: чёрный экран с зелёными столбиками символов.
+class _MatrixPainter extends CustomPainter {
+  const _MatrixPainter();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final rect = Offset.zero & s;
+    c.drawRect(rect, Paint()..color = Colors.black);
+    c.drawRect(
+      rect,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, -1.2),
+          radius: 1.2,
+          colors: [Color(0x3339FF88), Color(0x0039FF88)],
+        ).createShader(rect),
+    );
+    const chars = '01アイウエオカキクケコサシスセソ<>/\\{}[]#';
+    final rnd = math.Random(3);
+    const colW = 18.0;
+    for (var x = 4.0; x < s.width; x += colW) {
+      final len = 6 + rnd.nextInt(26);
+      final start = rnd.nextDouble() * s.height * 0.8 - 100;
+      final b = StringBuffer();
+      for (var i = 0; i < len; i++) {
+        b.writeln(chars[rnd.nextInt(chars.length)]);
+      }
+      final alpha = 18 + rnd.nextInt(40);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: b.toString(),
+          style: TextStyle(fontFamily: 'monospace', fontSize: 14, height: 1.15, color: Color.fromARGB(alpha, 57, 255, 136)),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(c, Offset(x, start));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MatrixPainter old) => false;
 }
 
 // ---------- Общие функции ----------
@@ -637,7 +777,7 @@ class LargeHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (subtitle != null) Text(subtitle!, style: TextStyle(color: Pal.muted, fontSize: 15)),
-                Text(title, style: T.large),
+                Text(Pal.hacker ? '> $title' : title, style: T.large),
               ],
             ),
           ),

@@ -215,6 +215,14 @@ class _CategoryPageState extends State<CategoryPage> {
     if (mounted) await _addAndOpen(context, d);
   }
 
+  /// Подобрать ИК-пульт перебором (проектор сам покажет, какой код подошёл).
+  Future<void> _autoFind() async {
+    final d = await Navigator.of(context).push<Device>(
+      MaterialPageRoute(builder: (_) => const IrUniversalScreen(kind: 'projector')),
+    );
+    if (mounted) await _addAndOpen(context, d);
+  }
+
   Future<void> _bt() async {
     final d = await Navigator.of(context).push<Device>(MaterialPageRoute(builder: (_) => const BtSetupScreen()));
     if (mounted) await _addAndOpen(context, d);
@@ -236,6 +244,7 @@ class _CategoryPageState extends State<CategoryPage> {
           ir('ViewSonic', Pal.orange),
           ir('Sony', Pal.pink),
           ir('Panasonic', Pal.accent),
+          _BrandTile(name: 'Автоподбор', icon: Icons.auto_fix_high_rounded, color: Pal.green, onTap: _autoFind),
           _BrandTile(name: 'Другая', icon: Icons.more_horiz_rounded, color: Pal.muted, onTap: _otherBrand),
         ];
       case Cat.tv:
@@ -415,7 +424,7 @@ class _CategoryPageState extends State<CategoryPage> {
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
-                    child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.black)),
+                    child: Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Pal.on(Pal.brand))),
                   ),
                   onTap: () => _addAndOpen(
                     context,
