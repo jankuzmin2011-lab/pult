@@ -54,7 +54,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 }
 
-/// Главная оболочка: Проекторы · Телевизоры · Телефоны · Ещё.
+/// Главная оболочка: Проекторы · ТВ · Ещё (+ Секрет).
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
@@ -64,7 +64,7 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  late int _tab = NavState.tab.clamp(0, Pal.ultra ? 4 : 3).toInt();
+  late int _tab = NavState.tab.clamp(0, Pal.ultra ? 3 : 2).toInt();
   late final Set<int> _built = {_tab};
 
   void _go(int i) {
@@ -82,9 +82,7 @@ class _ShellState extends State<Shell> {
         return const CategoryPage(cat: Cat.projector);
       case 1:
         return const CategoryPage(cat: Cat.tv);
-      case 2:
-        return const CategoryPage(cat: Cat.phone);
-      case 4:
+      case 3:
         return const SecretPage();
       default:
         return const MorePage();
@@ -99,7 +97,7 @@ class _ShellState extends State<Shell> {
         key: ValueKey(v),
         child: Scaffold(
           extendBody: true,
-          body: IndexedStack(index: _tab, children: [for (var i = 0; i < (Pal.ultra ? 5 : 4); i++) _page(i)]),
+          body: IndexedStack(index: _tab, children: [for (var i = 0; i < (Pal.ultra ? 4 : 3); i++) _page(i)]),
           bottomNavigationBar: SafeArea(
             top: false,
             child: GlassNavBar(
@@ -108,7 +106,6 @@ class _ShellState extends State<Shell> {
               items: [
                 (Icons.cast_for_education_rounded, 'Проекторы'),
                 (Icons.tv_rounded, 'ТВ'),
-                (Icons.smartphone_rounded, 'Телефоны'),
                 (Icons.more_horiz_rounded, 'Ещё'),
                 if (Pal.ultra) (Icons.terminal_rounded, 'Секрет'),
               ],

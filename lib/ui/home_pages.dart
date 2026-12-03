@@ -778,7 +778,7 @@ class _MorePageState extends State<MorePage> {
                     onChanged: (i) {
                       _s.style = i;
                       Haptics.select();
-                      if (i == kUltraStyle) NavState.tab = 4; // сразу в секретную вкладку
+                      if (i == kUltraStyle) NavState.tab = 3; // сразу в секретную вкладку
                       setState(() {});
                       ThemeCtl.apply();
                     },
@@ -840,7 +840,7 @@ class _MorePageState extends State<MorePage> {
                   child: Image.asset('assets/mascot.png', width: 64, height: 64),
                 ),
                 const SizedBox(height: 8),
-                Text('Пульт 10.0', style: T.caption),
+                Text('Пульт 11.0', style: T.caption),
               ],
             ),
           ),

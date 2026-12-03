@@ -1233,41 +1233,84 @@ class ProjectorGlyph extends CustomPainter {
 }
 
 
-/// Плитка прикола: сплошной цвет, эмодзи сверху, название снизу (как «Быстрые команды»).
+const Map<String, IconData> _funIcons = {
+  '❄️': Icons.ac_unit_rounded, '🧊': Icons.ac_unit_rounded, '🥶': Icons.severe_cold_rounded,
+  '🎞️': Icons.movie_filter_rounded, '🙃': Icons.screen_rotation_rounded, '🪞': Icons.flip_rounded,
+  '🤸': Icons.rotate_right_rounded, '🌀': Icons.cyclone_rounded, '🔵': Icons.crop_square_rounded,
+  '🖼️': Icons.image_rounded, '🚥': Icons.traffic_rounded, '⬛': Icons.visibility_off_rounded,
+  '🙈': Icons.visibility_off_rounded, '🪩': Icons.nightlife_rounded, '⚡': Icons.flash_on_rounded,
+  '🆘': Icons.sos_rounded, '🎨': Icons.palette_rounded, '🌗': Icons.brightness_6_rounded,
+  '📐': Icons.aspect_ratio_rounded, '🎰': Icons.casino_rounded, '🔁': Icons.swap_horiz_rounded,
+  '🔍': Icons.zoom_in_rounded, '🎯': Icons.blur_on_rounded, '📏': Icons.straighten_rounded,
+  '✨': Icons.auto_fix_high_rounded, '👻': Icons.blur_circular_rounded, '🤧': Icons.sick_rounded,
+  '😴': Icons.bedtime_rounded, '🥴': Icons.waves_rounded, '💓': Icons.monitor_heart_rounded,
+  '🌊': Icons.waves_rounded, '🦎': Icons.color_lens_rounded, '📼': Icons.videocam_rounded,
+  '🐢': Icons.slow_motion_video_rounded, '⛈️': Icons.thunderstorm_rounded, '🚁': Icons.rotate_90_degrees_cw_rounded,
+  '🧭': Icons.explore_rounded, '👀': Icons.remove_red_eye_rounded, '🌓': Icons.contrast_rounded,
+  '📡': Icons.wifi_off_rounded, '🤐': Icons.volume_off_rounded, '🌑': Icons.dark_mode_rounded,
+  '💙': Icons.error_rounded, '🎬': Icons.movie_rounded, '🎵': Icons.music_note_rounded,
+  '🎆': Icons.celebration_rounded, '😱': Icons.warning_amber_rounded, '🔄': Icons.restart_alt_rounded,
+  '📢': Icons.campaign_rounded, '🫁': Icons.air_rounded, '😉': Icons.flare_rounded,
+  '🎢': Icons.show_chart_rounded, '🚀': Icons.rocket_launch_rounded, '🧲': Icons.trending_up_rounded,
+  '🐌': Icons.trending_down_rounded, '🔇': Icons.volume_off_rounded, '📺': Icons.live_tv_rounded,
+  '🏓': Icons.sports_tennis_rounded, '🎲': Icons.casino_rounded, '⏸️': Icons.pause_rounded,
+  '⏪': Icons.fast_rewind_rounded, '🏠': Icons.home_rounded, '💃': Icons.menu_open_rounded,
+  '🫨': Icons.vibration_rounded, '🤪': Icons.shuffle_rounded, '😵': Icons.power_settings_new_rounded,
+  '🦠': Icons.coronavirus_rounded, '💀': Icons.dangerous_rounded, '🔧': Icons.build_rounded,
+  '🕵️': Icons.policy_rounded, '🚨': Icons.emergency_rounded, '🔎': Icons.zoom_in_map_rounded,
+  '🛠️': Icons.settings_rounded, '⏰': Icons.alarm_rounded, '🎁': Icons.redeem_rounded,
+  '🤫': Icons.volume_mute_rounded, '🔊': Icons.volume_up_rounded, '🎡': Icons.donut_large_rounded,
+  '📷': Icons.photo_camera_rounded, '⭐': Icons.star_rounded, '😈': Icons.terminal_rounded,
+};
+
+/// Иконка прикола (вместо эмодзи — строгая иконка).
+IconData funIcon(String emoji) => _funIcons[emoji] ?? Icons.terminal_rounded;
+
+/// Плитка прикола в цветах текущего стиля: иконка сверху, название снизу.
 class FunTile extends StatelessWidget {
-  const FunTile({super.key, required this.emoji, required this.label, required this.color, required this.onTap, this.onLongPress});
+  const FunTile({super.key, required this.emoji, required this.label, this.color, required this.onTap, this.onLongPress});
   final String emoji;
   final String label;
-  final Color color;
+  final Color? color; // не используется: плитки в цвет темы
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
-    final fg = Pal.on(color);
+    final a = Pal.accentLight;
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
       scale: 0.93,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+        padding: const EdgeInsets.fromLTRB(12, 12, 10, 11),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color.lerp(color, Colors.white, 0.14)!, color],
-          ),
+          color: Color.alphaBlend(a.withAlpha(14), Pal.surface),
+          borderRadius: BorderRadius.circular(Pal.mono ? 12 : 20),
+          border: Border.all(color: a.withAlpha(60), width: 0.8),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 26)),
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: a.withAlpha(34), borderRadius: BorderRadius.circular(Pal.mono ? 6 : 11)),
+              child: Icon(funIcon(emoji), color: a, size: 20),
+            ),
             Text(label,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13, height: 1.15, letterSpacing: -0.2)),
+                style: TextStyle(
+                  color: Pal.text,
+                  fontWeight: FontWeight.w600,
+                  fontSize: Pal.mono ? 11.5 : 12.5,
+                  height: 1.15,
+                  letterSpacing: Pal.mono ? 0 : -0.2,
+                  fontFamily: Pal.mono ? 'monospace' : null,
+                )),
           ],
         ),
       ),
