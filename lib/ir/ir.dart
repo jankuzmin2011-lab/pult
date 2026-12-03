@@ -1,6 +1,7 @@
 // ИК-передатчик телефона (как у обычного пульта) и база кодов пультов.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'ir_codec.dart';
@@ -38,6 +39,7 @@ class IrBlaster {
       if (isNec) ...[40000, 9000, 2250, 560],
     ];
     try {
+      IrPulse.tick.value++;
       await _ch.invokeMethod<bool>('transmit', {'freq': p.frequency, 'pattern': pattern});
       return true;
     } catch (_) {
@@ -140,4 +142,10 @@ class IrDatabase {
         }(),
     ];
   }
+}
+
+
+/// Счётчик отправленных ИК-сигналов — по нему на экране расходится «волна».
+class IrPulse {
+  static final ValueNotifier<int> tick = ValueNotifier<int>(0);
 }

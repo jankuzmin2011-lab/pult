@@ -68,6 +68,7 @@ Future<void> addIrBrand(BuildContext context, String kind, String brand) async {
     await Storage.instance.add(d);
     Storage.instance.log('➕', 'Добавлено: $brand (ИК)');
     Haptics.success();
+    if (context.mounted) Confetti.burst(context);
   }
   if (context.mounted) await openDevice(context, d);
 }
@@ -77,6 +78,7 @@ Future<void> _addAndOpen(BuildContext context, Device? d) async {
   await Storage.instance.add(d);
   Storage.instance.log('➕', 'Добавлено: ${d.name}');
   Haptics.success();
+  if (context.mounted) Confetti.burst(context);
   if (context.mounted) await openDevice(context, d);
 }
 
@@ -357,7 +359,7 @@ class _CategoryPageState extends State<CategoryPage> {
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
         childAspectRatio: 1.7,
-        children: tiles,
+        children: [for (var i = 0; i < tiles.length; i++) Appear(index: i, child: tiles[i])],
       );
 
   Widget _cardsCarousel(List<Device> list) {
@@ -375,11 +377,13 @@ class _CategoryPageState extends State<CategoryPage> {
             },
             itemBuilder: (context, i) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: HeroCard(
-                key: ValueKey(list[i].id),
-                device: list[i],
-                onOpen: () => openDevice(context, list[i]),
-                onMenu: () => deviceMenu(context, list[i]),
+              child: Appear(
+                child: HeroCard(
+                  key: ValueKey(list[i].id),
+                  device: list[i],
+                  onOpen: () => openDevice(context, list[i]),
+                  onMenu: () => deviceMenu(context, list[i]),
+                ),
               ),
             ),
           ),
@@ -452,13 +456,7 @@ class _CategoryPageState extends State<CategoryPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: LargeHeader(
                 title: cat.title,
-                leading: GestureDetector(
-                  onTap: _fart,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(13),
-                    child: Image.asset('assets/mascot.png', width: 44, height: 44),
-                  ),
-                ),
+                leading: MascotButton(onTap: _fart),
                 actions: [
                   if (cat == Cat.tv) GlassIconButton(icon: Icons.cast_rounded, onTap: () => showCastSheet(context)),
                 ],

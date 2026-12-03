@@ -4,6 +4,7 @@ import 'models.dart';
 import 'ui/category_pages.dart';
 import 'ui/home_pages.dart';
 import 'ui/kit.dart';
+import 'ui/motion.dart';
 import 'ui/secret_page.dart';
 
 Future<void> main() async {
@@ -48,7 +49,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         themeMode: ThemeMode.light,
-        home: const Shell(),
+        home: const IntroSplash(child: Shell()),
+        builder: (context, child) => Stack(
+          children: [
+            child ?? const SizedBox(),
+            const Positioned(top: 0, left: 0, right: 0, child: IrPulseOverlay()),
+          ],
+        ),
       ),
     );
   }

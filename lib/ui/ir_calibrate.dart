@@ -56,6 +56,7 @@ class _IrCalibrateScreenState extends State<IrCalibrateScreen> {
     } catch (_) {}
     Haptics.success();
     if (!mounted) return;
+    Confetti.burst(context);
     snack(context, 'Готово! Пульт настроен');
     Navigator.pop(context, true);
   }

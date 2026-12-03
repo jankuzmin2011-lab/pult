@@ -9,10 +9,12 @@ import 'package:flutter/services.dart';
 import '../drivers/driver.dart';
 import '../models.dart';
 import 'glass.dart';
+import 'motion.dart';
 import 'styles.dart';
 
 export 'glass.dart';
 export 'styles.dart';
+export 'motion.dart';
 
 class Pal {
   /// Тёмная тема сейчас или светлая.
@@ -795,7 +797,12 @@ class LargeHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (subtitle != null) Text(subtitle!, style: TextStyle(color: Pal.muted, fontSize: 15)),
-                Text(Pal.mono ? '> $title' : title, style: T.large),
+                Row(
+                  children: [
+                    Flexible(child: Text(Pal.mono ? '> $title' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.large)),
+                    if (Pal.mono) BlinkCursor(style: T.large),
+                  ],
+                ),
               ],
             ),
           ),
@@ -1326,5 +1333,5 @@ Widget funGrid(List<Widget> tiles) => GridView.count(
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
       childAspectRatio: 1.0,
-      children: tiles,
+      children: [for (var i = 0; i < tiles.length; i++) Appear(index: i, child: tiles[i])],
     );
