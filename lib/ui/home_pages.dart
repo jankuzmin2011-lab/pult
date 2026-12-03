@@ -829,7 +829,7 @@ class _MorePageState extends State<MorePage> {
             ),
           ]),
           const SizedBox(height: 28),
-          Center(child: Text('Пульт 7.2', style: T.caption)),
+          Center(child: Text('Пульт 7.3', style: T.caption)),
         ],
       ),
     );

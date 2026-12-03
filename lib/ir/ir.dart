@@ -25,8 +25,20 @@ class IrBlaster {
   static Future<bool> send(Map<String, dynamic> signal) async {
     final p = encodeIr(signal);
     if (p == null) return false;
+    // Приёмник проектора после тишины часто «просыпается» и пропускает первый сигнал.
+    // Поэтому сначала короткий пустой импульс (его проектор игнорирует), потом сам код,
+    // а для NEC — ещё «удержание кнопки», как у настоящего пульта.
+    final proto = signal['p'];
+    final isNec = proto == 'NEC' || proto == 'NECext' || (p.pattern.isNotEmpty && p.pattern.first > 8000 && p.pattern.first < 10000);
+    var body = List<int>.of(p.pattern);
+    if (body.length.isEven) body = body.sublist(0, body.length - 1); // заканчиваем импульсом
+    final pattern = <int>[
+      9000, 2250, 560, 45000, // «разбудить» приёмник
+      ...body,
+      if (isNec) ...[40000, 9000, 2250, 560, 96000, 9000, 2250, 560],
+    ];
     try {
-      await _ch.invokeMethod<bool>('transmit', {'freq': p.frequency, 'pattern': p.pattern});
+      await _ch.invokeMethod<bool>('transmit', {'freq': p.frequency, 'pattern': pattern});
       return true;
     } catch (_) {
       return false;
