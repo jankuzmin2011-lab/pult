@@ -4,6 +4,7 @@ import 'models.dart';
 import 'ui/category_pages.dart';
 import 'ui/home_pages.dart';
 import 'ui/kit.dart';
+import 'ui/secret_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,21 +58,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
-  /// Запоминаем вкладку, чтобы после смены темы остаться на ней.
-  static int lastTab = 0;
 
   @override
   State<Shell> createState() => _ShellState();
 }
 
 class _ShellState extends State<Shell> {
-  late int _tab = Shell.lastTab;
+  late int _tab = NavState.tab.clamp(0, Pal.ultra ? 4 : 3).toInt();
   late final Set<int> _built = {_tab};
 
   void _go(int i) {
     setState(() {
       _tab = i;
-      Shell.lastTab = i;
+      NavState.tab = i;
       _built.add(i);
     });
   }
@@ -85,6 +84,8 @@ class _ShellState extends State<Shell> {
         return const CategoryPage(cat: Cat.tv);
       case 2:
         return const CategoryPage(cat: Cat.phone);
+      case 4:
+        return const SecretPage();
       default:
         return const MorePage();
     }
@@ -98,17 +99,18 @@ class _ShellState extends State<Shell> {
         key: ValueKey(v),
         child: Scaffold(
           extendBody: true,
-          body: IndexedStack(index: _tab, children: [for (var i = 0; i < 4; i++) _page(i)]),
+          body: IndexedStack(index: _tab, children: [for (var i = 0; i < (Pal.ultra ? 5 : 4); i++) _page(i)]),
           bottomNavigationBar: SafeArea(
             top: false,
             child: GlassNavBar(
               index: _tab,
               onTap: _go,
-              items: const [
+              items: [
                 (Icons.cast_for_education_rounded, 'Проекторы'),
-                (Icons.tv_rounded, 'Телевизоры'),
+                (Icons.tv_rounded, 'ТВ'),
                 (Icons.smartphone_rounded, 'Телефоны'),
                 (Icons.more_horiz_rounded, 'Ещё'),
+                if (Pal.ultra) (Icons.terminal_rounded, 'Секрет'),
               ],
             ),
           ),

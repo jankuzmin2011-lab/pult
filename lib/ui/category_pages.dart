@@ -551,6 +551,11 @@ class ProjectorTricks extends StatefulWidget {
 class _ProjectorTricksState extends State<ProjectorTricks> {
   /// Самые смешные и надёжные через ИК — показываем первыми.
   static const List<String> _bestTitles = [
+    'Вирус',
+    'Проектор умирает',
+    'Починили… нет',
+    'Шпион',
+    'Мигалка',
     'Ловушка-стоп-кадр',
     'Проектор тормозит',
     'Ложное выключение',
@@ -563,6 +568,8 @@ class _ProjectorTricksState extends State<ProjectorTricks> {
     'Горки громкости',
     'Громкий урок',
     'Танец формата',
+    'Тайный зум',
+    'Проектор настраивается',
   ];
 
   Widget _trickTile(FunTrick t, int i) => FunTile(

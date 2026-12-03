@@ -771,12 +771,20 @@ class _MorePageState extends State<MorePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _label('СТИЛЬ'),
-                _segment(const ['Фирменный', 'Строгий', 'Хакер'], _s.style.clamp(0, 2).toInt(), (i) {
-                  _s.style = i;
-                  setState(() {});
-                  ThemeCtl.apply();
-                }),
-                if (_s.style != 2) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: StylePicker(
+                    value: _s.style,
+                    onChanged: (i) {
+                      _s.style = i;
+                      Haptics.select();
+                      if (i == kUltraStyle) NavState.tab = 4; // сразу в секретную вкладку
+                      setState(() {});
+                      ThemeCtl.apply();
+                    },
+                  ),
+                ),
+                if (_s.style <= 1) ...[
                   _label('ТЕМА'),
                   _segment(const ['Авто', 'Светлая', 'Тёмная'], _s.themeMode.clamp(0, 2).toInt(), (i) {
                     _s.themeMode = i;
@@ -832,7 +840,7 @@ class _MorePageState extends State<MorePage> {
                   child: Image.asset('assets/mascot.png', width: 64, height: 64),
                 ),
                 const SizedBox(height: 8),
-                Text('Пульт 9.0', style: T.caption),
+                Text('Пульт 10.0', style: T.caption),
               ],
             ),
           ),

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../drivers/driver.dart';
+import '../drivers/ir_driver.dart';
 
 class FunTrick {
   final String emoji;
@@ -29,10 +30,71 @@ class FunRunner {
 
   bool get isProjector => driver.device.isProjector;
 
+  // Состояние экрана во время прикола. У ИК-пульта кнопки «стоп-кадр», «чёрный экран» и
+  // «без звука» — переключатели, поэтому помним, что включено, и в конце всё возвращаем.
+  bool _frozen = false;
+  bool _hidden = false;
+  bool _muted = false;
+  Future<void>? _restoring;
+
+  bool get frozen => _frozen;
+  bool get hidden => _hidden;
+
+  bool get _toggleOnly => driver is IrDriver;
+
   Future<void> press(RKey k) async {
+    switch (k) {
+      case RKey.freezeOn:
+        if (_toggleOnly && _frozen) return;
+        _frozen = true;
+      case RKey.freezeOff:
+        if (_toggleOnly && !_frozen) return;
+        _frozen = false;
+      case RKey.freeze:
+        _frozen = !_frozen;
+      case RKey.picMuteOn:
+      case RKey.blackScreen:
+        if (_toggleOnly && _hidden) return;
+        _hidden = true;
+      case RKey.picMuteOff:
+        if (_toggleOnly && !_hidden) return;
+        _hidden = false;
+      case RKey.blank:
+        _hidden = !_hidden;
+      case RKey.mute:
+        _muted = !_muted;
+      case RKey.soundMuteOn:
+        _muted = true;
+      case RKey.soundMuteOff:
+        _muted = false;
+      default:
+        break;
+    }
     try {
       await driver.send(k);
     } catch (_) {}
+  }
+
+  /// Вернуть экран и звук как были (после прикола или по «Стоп»).
+  Future<void> restore() async {
+    if (_frozen) {
+      _frozen = false;
+      try {
+        await driver.send(_toggleOnly ? RKey.freeze : RKey.freezeOff);
+      } catch (_) {}
+    }
+    if (_hidden) {
+      _hidden = false;
+      try {
+        await driver.send(_toggleOnly ? RKey.blank : RKey.picMuteOff);
+      } catch (_) {}
+    }
+    if (_muted) {
+      _muted = false;
+      try {
+        await driver.send(_toggleOnly || !has(RKey.soundMuteOff) ? RKey.mute : RKey.soundMuteOff);
+      } catch (_) {}
+    }
   }
 
   /// Пауза; false — если прикол остановили. Без постоянного опроса — бережёт батарею.
@@ -56,6 +118,7 @@ class FunRunner {
 
   Future<void> start(FunTrick t) async {
     stop();
+    await _restoring;
     final my = ++_run;
     _token = my;
     running.value = t.title;
@@ -63,7 +126,10 @@ class FunRunner {
     try {
       await t.body(this);
     } catch (_) {}
-    if (_run == my) running.value = null;
+    if (_run == my) {
+      running.value = null;
+      await restore();
+    }
   }
 
   /// Вызывается при запуске прикола (для истории).
@@ -72,6 +138,7 @@ class FunRunner {
   void stop() {
     _run++;
     running.value = null;
+    _restoring = restore();
     for (final w in _waiters.toList()) {
       w.$2.cancel();
       if (!w.$1.isCompleted) w.$1.complete(false);
@@ -836,7 +903,175 @@ Future<void> _wink(FunRunner r) async {
   }
 }
 
+
+// ---------- Новые приколы для проектора (работают и через ИК) ----------
+
+/// Вирус: 20 секунд проектор «глючит» — стоп-кадры и вспышки в случайном порядке.
+Future<void> _virus(FunRunner r) async {
+  final t = r.token;
+  final end = DateTime.now().add(const Duration(seconds: 20));
+  while (DateTime.now().isBefore(end)) {
+    final useFreeze = _canFreeze(r) && (!_canHide(r) || r.rnd.nextBool());
+    if (useFreeze) {
+      await r.press(r.frozen ? RKey.freezeOff : RKey.freezeOn);
+    } else {
+      await _hideOn(r);
+      if (!await r.pause(150 + r.rnd.nextInt(350), t)) return;
+      await _hideOff(r);
+    }
+    if (!await r.pause(400 + r.rnd.nextInt(1100), t)) return;
+  }
+}
+
+/// Тайный зум: картинка медленно приближается, потом возвращается.
+Future<void> _secretZoom(FunRunner r) async {
+  final t = r.token;
+  var n = 0;
+  for (var i = 0; i < 6; i++) {
+    await r.press(RKey.zoomIn);
+    n++;
+    if (!await r.pause(3500, t)) break;
+  }
+  await r.pause(8000, t);
+  for (var i = 0; i < n; i++) {
+    await r.press(RKey.zoomOut);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+}
+
+/// Проектор «сам себя настраивает»: открывает меню и ходит по нему.
+Future<void> _selfTune(FunRunner r) async {
+  final t = r.token;
+  for (var round = 0; round < 2; round++) {
+    await r.press(RKey.menu);
+    if (!await r.pause(1500, t)) break;
+    for (final k in [RKey.down, RKey.down, RKey.right, RKey.down, RKey.left, RKey.up]) {
+      if (!r.has(k)) continue;
+      await r.press(k);
+      if (!await r.pause(700, t)) break;
+    }
+    if (!await r.pause(800, t)) break;
+    await r.press(r.has(RKey.back) ? RKey.back : RKey.menu);
+    await r.press(r.has(RKey.back) ? RKey.back : RKey.menu);
+    if (!await r.pause(3000, t)) break;
+  }
+  // на всякий случай закрыть меню
+  if (r.has(RKey.back)) {
+    await r.press(RKey.back);
+    await r.press(RKey.back);
+  }
+}
+
+/// Помехи: раз в 6–12 секунд короткая «вспышка» темноты, 2 минуты.
+Future<void> _interference(FunRunner r) async {
+  final t = r.token;
+  final end = DateTime.now().add(const Duration(minutes: 2));
+  while (DateTime.now().isBefore(end)) {
+    if (!await r.pause(6000 + r.rnd.nextInt(6000), t)) return;
+    final flashes = 1 + r.rnd.nextInt(2);
+    for (var i = 0; i < flashes; i++) {
+      await _hideOn(r);
+      if (!await r.pause(220, t)) return;
+      await _hideOff(r);
+      if (!await r.pause(180, t)) return;
+    }
+  }
+}
+
+/// Шпион: изредка экран гаснет на секунду — пока не остановишь.
+Future<void> _spy(FunRunner r) async {
+  final t = r.token;
+  while (true) {
+    if (!await r.pause(25000 + r.rnd.nextInt(35000), t)) return;
+    await _hideOn(r);
+    if (!await r.pause(900, t)) return;
+    await _hideOff(r);
+  }
+}
+
+/// Будильник: резко громче на 10 шагов, потом обратно.
+Future<void> _alarm(FunRunner r) async {
+  final t = r.token;
+  var n = 0;
+  for (var i = 0; i < 10; i++) {
+    await r.press(RKey.volUp);
+    n++;
+    if (!await r.pause(120, t)) break;
+  }
+  await r.pause(4000, t);
+  for (var i = 0; i < n; i++) {
+    await r.press(RKey.volDown);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+  }
+}
+
+/// Сюрприз: через 20–60 секунд картинка замирает на 15 секунд.
+Future<void> _surprise(FunRunner r) async {
+  final t = r.token;
+  if (!await r.pause(20000 + r.rnd.nextInt(40000), t)) return;
+  await r.press(RKey.freezeOn);
+  await r.pause(15000, t);
+  await r.press(RKey.freezeOff);
+}
+
+/// «Починили… нет»: зависло, ожило на 2 секунды — и снова зависло.
+Future<void> _fixedNot(FunRunner r) async {
+  final t = r.token;
+  await r.press(RKey.freezeOn);
+  if (!await r.pause(10000, t)) return;
+  await r.press(RKey.freezeOff);
+  if (!await r.pause(2000, t)) return;
+  await r.press(RKey.freezeOn);
+  if (!await r.pause(12000, t)) return;
+  await r.press(RKey.freezeOff);
+}
+
+/// Проектор умирает: гаснет всё дольше и дольше.
+Future<void> _dying(FunRunner r) async {
+  final t = r.token;
+  for (final ms in [200, 400, 700, 1000, 1500, 2500, 6000]) {
+    await _hideOn(r);
+    if (!await r.pause(ms, t)) return;
+    await _hideOff(r);
+    if (!await r.pause(2500, t)) return;
+  }
+}
+
+/// Мигалка: быстро-быстро-быстро… пауза.
+Future<void> _police(FunRunner r) async {
+  final t = r.token;
+  for (var round = 0; round < 6; round++) {
+    for (var i = 0; i < 3; i++) {
+      await _hideOn(r);
+      if (!await r.pause(120, t)) return;
+      await _hideOff(r);
+      if (!await r.pause(120, t)) return;
+    }
+    if (!await r.pause(700, t)) return;
+  }
+}
+
+/// Тишина в классе: звук пропадает на 20 секунд.
+Future<void> _quietClass(FunRunner r) async {
+  await r.press(r.has(RKey.soundMuteOn) ? RKey.soundMuteOn : RKey.mute);
+  await r.pause(20000, r.token);
+  await r.press(r.has(RKey.soundMuteOff) ? RKey.soundMuteOff : RKey.mute);
+}
+
 final List<FunTrick> funTricks = [
+  // Новые
+  FunTrick('🦠', 'Вирус', '20 секунд проектор «глючит»: замирает и мигает', (r) => _canFreeze(r) || _canHide(r), _virus),
+  FunTrick('💀', 'Проектор умирает', 'Гаснет всё дольше и дольше', _canHide, _dying),
+  FunTrick('🔧', 'Починили… нет', 'Зависло, ожило на 2 секунды — и снова зависло', _canFreeze, _fixedNot),
+  FunTrick('🕵️', 'Шпион', 'Изредка экран гаснет на секунду — пока не остановишь', _canHide, _spy),
+  FunTrick('🚨', 'Мигалка', 'Экран мигает как полицейская мигалка', _canHide, _police),
+  FunTrick('🔎', 'Тайный зум', 'Картинка медленно приближается, потом обратно', (r) => r.has(RKey.zoomIn) && r.has(RKey.zoomOut), _secretZoom),
+  FunTrick('🛠️', 'Проектор настраивается', 'Сам открывает меню и ходит по нему', (r) => r.has(RKey.menu) && r.has(RKey.down), _selfTune),
+  FunTrick('📺', 'Помехи', 'Короткие вспышки темноты 2 минуты', _canHide, _interference),
+  FunTrick('⏰', 'Будильник', 'Резко громко на 4 секунды', (r) => r.has(RKey.volUp) && r.has(RKey.volDown), _alarm),
+  FunTrick('🎁', 'Сюрприз', 'Через 20–60 секунд картинка замрёт', _canFreeze, _surprise),
+  FunTrick('🤫', 'Тишина в классе', 'Звук пропадает на 20 секунд', (r) => r.has(RKey.mute) || r.has(RKey.soundMuteOn), _quietClass),
+
   // Проектор
   FunTrick('❄️', 'Ловушка-стоп-кадр', 'Картинка замирает на 30 секунд', _canFreeze, _freezeTrap),
   FunTrick('🧊', 'Мираж', 'Картинка то замирает, то оживает', _canFreeze, _mirage),

@@ -9,8 +9,10 @@ import 'package:flutter/services.dart';
 import '../drivers/driver.dart';
 import '../models.dart';
 import 'glass.dart';
+import 'styles.dart';
 
 export 'glass.dart';
+export 'styles.dart';
 
 class Pal {
   /// Тёмная тема сейчас или светлая.
@@ -21,29 +23,37 @@ class Pal {
   static bool get hacker => style == 2;
   static bool get yellowWall => style == 0 && !dark;
 
+  /// Дополнительный стиль (Фембой, Аниме, Космос…) или null.
+  static StyleDef? get def => style >= 3 && style - 3 < kStyles.length ? kStyles[style - 3] : null;
+
+  /// Моноширинный шрифт заголовков и «>» перед ними.
+  static bool get mono => hacker || (def?.mono ?? false);
+  static bool get ultra => style == kUltraStyle;
+
   static Color _p(int darkC, int lightC, int hackC) => Color(hacker ? hackC : (dark ? darkC : lightC));
 
-  static Color get bg => _p(0xFF050608, 0xFFF2F2F7, 0xFF000000);
-  static Color get surface => _p(0xFF111216, 0xFFFFFFFF, 0xFF06110A);
-  static Color get surface2 => _p(0xFF1A1B21, 0xFFF0F0F4, 0xFF0B1A10);
-  static Color get surface3 => _p(0xFF25262E, 0xFFE4E4EA, 0xFF132619);
-  static Color get sheet => _p(0xFF141519, 0xFFF7F7FA, 0xFF07130C);
-  static Color get card => _p(0x14FFFFFF, 0x0A000000, 0x1439FF88);
-  static Color get card2 => _p(0x1FFFFFFF, 0x12000000, 0x2239FF88);
-  static Color get line => _p(0x17FFFFFF, 0x1A000000, 0x2639FF88);
+  static Color get bg => def?.bg ?? _p(0xFF050608, 0xFFF2F2F7, 0xFF000000);
+  static Color get surface => def?.surface ?? _p(0xFF111216, 0xFFFFFFFF, 0xFF06110A);
+  static Color get surface2 => def?.surface2 ?? _p(0xFF1A1B21, 0xFFF0F0F4, 0xFF0B1A10);
+  static Color get surface3 => def?.surface3 ?? _p(0xFF25262E, 0xFFE4E4EA, 0xFF132619);
+  static Color get sheet => def?.surface ?? _p(0xFF141519, 0xFFF7F7FA, 0xFF07130C);
+  static Color get card => def?.text.withAlpha(0x12) ?? _p(0x14FFFFFF, 0x0A000000, 0x1439FF88);
+  static Color get card2 => def?.text.withAlpha(0x1C) ?? _p(0x1FFFFFFF, 0x12000000, 0x2239FF88);
+  static Color get line => def?.text.withAlpha(0x1F) ?? _p(0x17FFFFFF, 0x1A000000, 0x2639FF88);
 
   /// Подсветка выбранного (на стекле).
-  static Color get fill => _p(0x2EFFFFFF, 0x1A000000, 0x3339FF88);
+  static Color get fill => def?.text.withAlpha(0x26) ?? _p(0x2EFFFFFF, 0x1A000000, 0x3339FF88);
 
-  static Color get text => _p(0xFFF5F5F7, 0xFF111114, 0xFFC9FFDB);
-  static Color get muted => yellowWall ? const Color(0xFF6A5A2C) : _p(0xFF8E8E93, 0xFF6C6C72, 0xFF5BAF78);
-  static Color get faint => yellowWall ? const Color(0xFFB9A56C) : _p(0xFF55555E, 0xFFB0B0B6, 0xFF2D6B43);
+  static Color get text => def?.text ?? _p(0xFFF5F5F7, 0xFF111114, 0xFFC9FFDB);
+  static Color get muted => def?.muted ?? (yellowWall ? const Color(0xFF6A5A2C) : _p(0xFF8E8E93, 0xFF6C6C72, 0xFF5BAF78));
+  static Color get faint => def?.faint ?? (yellowWall ? const Color(0xFFB9A56C) : _p(0xFF55555E, 0xFFB0B0B6, 0xFF2D6B43));
 
   /// Цвет ссылок и выбранного.
-  static Color get accentLight => yellowWall ? const Color(0xFF111114) : _p(0xFFFFDD2D, 0xFF7A5F00, 0xFF39FF88);
+  static Color get accentLight => def?.accent ?? (yellowWall ? const Color(0xFF111114) : _p(0xFFFFDD2D, 0xFF7A5F00, 0xFF39FF88));
 
   /// Главные кнопки: жёлтые (на жёлтых обоях — чёрные, у хакера — зелёные).
-  static Color get brand => yellowWall ? const Color(0xFF16161A) : (hacker ? const Color(0xFF39FF88) : const Color(0xFFFFDD2D));
+  static Color get brand =>
+      def?.brand ?? (yellowWall ? const Color(0xFF16161A) : (hacker ? const Color(0xFF39FF88) : const Color(0xFFFFDD2D)));
 
   /// Цвета плиток приколов.
   static const List<Color> tiles = [
@@ -82,6 +92,11 @@ class Pal {
   static const List<Color> gGold = [Color(0xFF3D2806), Color(0xFFFF9F0A)];
 }
 
+/// Какая вкладка открыта (чтобы после смены темы остаться на ней).
+class NavState {
+  static int tab = 0;
+}
+
 /// Переключение темы: светлая / тёмная / как в системе.
 class ThemeCtl {
   static final ValueNotifier<int> version = ValueNotifier<int>(0);
@@ -97,7 +112,8 @@ class ThemeCtl {
       mode = Storage.instance.themeMode;
       style = Storage.instance.style;
     } catch (_) {}
-    final dark = style == 2 || mode == 2 || (mode == 0 && _systemDark());
+    final def = style >= 3 && style - 3 < kStyles.length ? kStyles[style - 3] : null;
+    final dark = def?.dark ?? (style == 2 || mode == 2 || (mode == 0 && _systemDark()));
     final changed = dark != Pal.dark || style != Pal.style;
     Pal.dark = dark;
     Pal.style = style;
@@ -115,7 +131,7 @@ class ThemeCtl {
 
 /// Стили текста.
 class T {
-  static String get _display => Pal.hacker ? 'monospace' : 'InterDisplay';
+  static String get _display => Pal.mono ? 'monospace' : 'InterDisplay';
 
   static TextStyle get large => TextStyle(
       fontFamily: _display, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.9, height: 1.1, color: Pal.text);
@@ -310,19 +326,21 @@ class AppBackground extends StatelessWidget {
       children: [
         Positioned.fill(
           child: RepaintBoundary(
-            child: CustomPaint(
-              painter: Pal.hacker
-                  ? const _MatrixPainter()
-                  : Pal.style == 0
-                      ? _IconWallPainter(Pal.dark)
-                      : _BgPainter(tint ?? (Pal.dark ? const Color(0xFF2A4A78) : const Color(0xFF8FB8FF)), Pal.dark),
-            ),
+            child: CustomPaint(painter: wallpaperFor(Pal.style, Pal.dark, tint)),
           ),
         ),
         child,
       ],
     );
   }
+}
+
+/// Обои для стиля (и для мини-превью в настройках).
+CustomPainter wallpaperFor(int style, bool dark, [Color? tint]) {
+  if (style == 2) return const _MatrixPainter();
+  if (style == 0) return _IconWallPainter(dark);
+  if (style >= 3 && style - 3 < kStyles.length) return DoodleWallPainter(kStyles[style - 3]);
+  return _BgPainter(tint ?? (dark ? const Color(0xFF2A4A78) : const Color(0xFF8FB8FF)), dark);
 }
 
 class _BgPainter extends CustomPainter {
@@ -777,7 +795,7 @@ class LargeHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (subtitle != null) Text(subtitle!, style: TextStyle(color: Pal.muted, fontSize: 15)),
-                Text(Pal.hacker ? '> $title' : title, style: T.large),
+                Text(Pal.mono ? '> $title' : title, style: T.large),
               ],
             ),
           ),
