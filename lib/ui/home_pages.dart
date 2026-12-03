@@ -792,12 +792,6 @@ class _MorePageState extends State<MorePage> {
                     ThemeCtl.apply();
                   }),
                 ],
-                _label('СТЕКЛО'),
-                _segment(const ['Живое', 'Простое', 'Выкл.'], _s.glassMode.clamp(0, 2).toInt(), (i) {
-                  _s.glassMode = i;
-                  setState(() {});
-                  _restyle();
-                }),
               ],
             ),
           ),
@@ -840,7 +834,7 @@ class _MorePageState extends State<MorePage> {
                   child: Image.asset('assets/mascot.png', width: 64, height: 64),
                 ),
                 const SizedBox(height: 8),
-                Text('Пульт 12.0', style: T.caption),
+                Text('Пульт 12.1', style: T.caption),
               ],
             ),
           ),

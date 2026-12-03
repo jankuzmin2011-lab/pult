@@ -11,7 +11,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Storage.instance.init();
   ThemeCtl.apply();
-  GlassConfig.warmUp();
   runApp(const MyApp());
 }
 

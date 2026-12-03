@@ -11,16 +11,9 @@ import 'kit.dart';
 enum GlassMode { live, simple, off }
 
 class GlassConfig {
-  static GlassMode get mode {
-    try {
-      final s = Storage.instance;
-      if (s.saver) return GlassMode.off;
-      final i = s.glassMode;
-      return GlassMode.values[i < 0 || i > 2 ? 0 : i];
-    } catch (_) {
-      return GlassMode.live;
-    }
-  }
+  /// Живое стекло на некоторых телефонах «ломается» при прокрутке (серые пятна, обрезанные кнопки),
+  /// поэтому везде рисуем аккуратные обычные кнопки — быстро и без глюков.
+  static GlassMode get mode => GlassMode.off;
 
   static final LiquidGlassSettings _dark = LiquidGlassSettings.ios27RegularDark();
   static final LiquidGlassSettings _light = LiquidGlassSettings.ios27RegularLight();

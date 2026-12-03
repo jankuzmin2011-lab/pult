@@ -231,7 +231,27 @@ const List<StyleDef> kStyles = [
     doodles: [Doodle.pixel, Doodle.dot],
     mono: true,
   ),
+  // 13
+  StyleDef(
+    name: 'Белый',
+    dark: false,
+    bg: Color(0xFFFFFFFF),
+    surface: Color(0xFFF4F4F6),
+    surface2: Color(0xFFECECF0),
+    surface3: Color(0xFFE2E2E8),
+    text: Color(0xFF111114),
+    muted: Color(0xFF6C6C72),
+    faint: Color(0xFFB0B0B6),
+    accent: Color(0xFF111114),
+    brand: Color(0xFF111114),
+    grad: [Color(0xFFFFFFFF), Color(0xFFFFFFFF)],
+    ink: Color(0x00000000),
+    doodles: [],
+  ),
 ];
+
+/// Порядок стилей в выборе (белый — сразу после фирменного).
+const List<int> kStyleOrder = [0, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 /// Обои с рисунками для стиля.
 class DoodleWallPainter extends CustomPainter {
@@ -353,6 +373,7 @@ class DoodleWallPainter extends CustomPainter {
   }
 
   void _doodles(Canvas c, Size size) {
+    if (s.doodles.isEmpty) return;
     final line = Paint()
       ..color = s.ink
       ..style = PaintingStyle.stroke
@@ -528,9 +549,10 @@ class StylePicker extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: names.length,
+        itemCount: kStyleOrder.length,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
+        itemBuilder: (context, k) {
+          final i = kStyleOrder[k];
           final sel = i == value;
           return Pressable(
             onTap: () => onChanged(i),
