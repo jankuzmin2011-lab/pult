@@ -398,7 +398,7 @@ class _IrUniversalScreenState extends State<IrUniversalScreen> {
           if (_running)
             WideBtn(text: 'Сработало!', emoji: '🙌', color: const Color(0xFF00A152), onTap: _stop)
           else
-            WideBtn(text: _i == 0 ? 'Старт' : 'Продолжить перебор', emoji: '▶️', color: Pal.accent, onTap: _start),
+            WideBtn(text: _i == 0 ? 'Старт' : 'Продолжить перебор', emoji: '▶️', color: Pal.brand, onTap: _start),
           if (!_running && _i > 0 && cur != null) ...[
             const SectionTitle('Найден код? Проверь его'),
             pair(

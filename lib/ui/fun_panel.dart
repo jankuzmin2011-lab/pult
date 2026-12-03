@@ -86,23 +86,13 @@ class FunPanel extends StatelessWidget {
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
             children: [
-              for (final t in tricks)
-                Box(
-                  padding: const EdgeInsets.all(8),
-                  onTap: () => runner.start(t),
-                  onLongPress: () => snack(context, t.about),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(t.emoji, style: const TextStyle(fontSize: 28)),
-                      const SizedBox(height: 6),
-                      Text(t.title,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
-                    ],
-                  ),
+              for (var i = 0; i < tricks.length; i++)
+                FunTile(
+                  emoji: tricks[i].emoji,
+                  label: tricks[i].title,
+                  color: Pal.tiles[i % Pal.tiles.length],
+                  onTap: () => runner.start(tricks[i]),
+                  onLongPress: () => snack(context, tricks[i].about),
                 ),
             ],
           ),

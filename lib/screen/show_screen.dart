@@ -369,7 +369,7 @@ class _ShowScreenState extends State<ShowScreen> {
                   WideBtn(
                     text: 'iProjection',
                     icon: Icons.cast_connected_rounded,
-                    color: Pal.accent,
+                    color: Pal.brand,
                     onTap: () async {
                       final ok = await Phone.openApp('com.epson.iprojection', match: 'iprojection');
                       if (!ok && mounted) snack(context, 'iProjection не открылся');
@@ -551,7 +551,7 @@ class _ShowScreenState extends State<ShowScreen> {
   Widget _ownTab() => ListView(
         padding: EdgeInsets.fromLTRB(16, 12, 16, _bottomPad),
         children: [
-          WideBtn(text: 'Фото из галереи', emoji: '📷', color: Pal.accent, onTap: _busy ? () {} : _photo),
+          WideBtn(text: 'Фото из галереи', emoji: '📷', color: Pal.brand, onTap: _busy ? () {} : _photo),
           const SizedBox(height: 10),
           WideBtn(text: 'Видео из галереи', emoji: '🎬', color: const Color(0xFFC62828), onTap: _busy ? () {} : _video),
           const SizedBox(height: 10),

@@ -1,7 +1,7 @@
 name: home_remote
 description: Пульт для телевизоров и проекторов (Android TV / Xiaomi, Samsung, LG, Epson, PJLink).
 publish_to: 'none'
-version: 7.4.0+13
+version: 8.0.0+14
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/irdb.json
+    - assets/mascot.png
   fonts:
     - family: Inter
       fonts:

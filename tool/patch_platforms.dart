@@ -71,6 +71,7 @@ void _patchAndroid() {
   }
   f.writeAsStringSync(s);
   _replaceMainActivity();
+  _installIcons();
   stdout.writeln('Android: OK');
 }
 
@@ -167,4 +168,26 @@ void _patchIos() {
   }
   f.writeAsStringSync(s);
   stdout.writeln('iPhone: OK');
+}
+
+
+/// Смешная иконка приложения (пульт с глазами) вместо стандартной иконки Flutter.
+void _installIcons() {
+  const res = 'android/app/src/main/res';
+  for (final d in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+    final from = Directory('assets/launcher/mipmap-$d');
+    if (!from.existsSync()) continue;
+    final to = Directory('$res/mipmap-$d')..createSync(recursive: true);
+    for (final f in from.listSync().whereType<File>()) {
+      f.copySync('${to.path}/${f.uri.pathSegments.last}');
+    }
+  }
+  final any = Directory('$res/mipmap-anydpi-v26')..createSync(recursive: true);
+  File('${any.path}/ic_launcher.xml').writeAsStringSync(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <background android:drawable="@mipmap/ic_launcher_background" />\n'
+    '    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n'
+    '</adaptive-icon>\n',
+  );
 }

@@ -28,7 +28,28 @@ class Pal {
   static Color get text => dark ? const Color(0xFFF5F5F7) : const Color(0xFF111114);
   static Color get muted => dark ? const Color(0xFF8E8E93) : const Color(0xFF6C6C72);
   static Color get faint => dark ? const Color(0xFF55555E) : const Color(0xFFB0B0B6);
-  static Color get accentLight => dark ? const Color(0xFF5EADFF) : const Color(0xFF0A6FDF);
+  /// Фирменный жёлтый (как на иконке) — для ссылок и выбранного: в светлой теме темнее.
+  static Color get accentLight => dark ? const Color(0xFFFFDD2D) : const Color(0xFF7A5F00);
+
+  /// Фирменный жёлтый для главных кнопок (текст на нём — чёрный).
+  static const Color brand = Color(0xFFFFDD2D);
+
+  /// Цвета плиток приколов.
+  static const List<Color> tiles = [
+    Color(0xFFFF453A),
+    Color(0xFFFF9F0A),
+    Color(0xFFFFD60A),
+    Color(0xFF30D158),
+    Color(0xFF00C7BE),
+    Color(0xFF0A84FF),
+    Color(0xFF5E5CE6),
+    Color(0xFFBF5AF2),
+    Color(0xFFFF375F),
+    Color(0xFF64D2FF),
+  ];
+
+  /// Текст поверх цвета: чёрный на светлом, белый на тёмном.
+  static Color on(Color c) => c.computeLuminance() > 0.45 ? Colors.black : Colors.white;
 
   static const Color accent = Color(0xFF0A84FF);
   static const Color blue = Color(0xFF0A84FF);
@@ -226,10 +247,10 @@ ThemeData buildTheme() {
   final d = Pal.dark;
   final base = d ? const ColorScheme.dark() : const ColorScheme.light();
   final scheme = base.copyWith(
-    primary: Pal.accent,
-    onPrimary: Colors.white,
-    secondary: Pal.accent,
-    onSecondary: Colors.white,
+    primary: d ? Pal.brand : const Color(0xFF1C1C1E),
+    onPrimary: d ? Colors.black : Colors.white,
+    secondary: Pal.brand,
+    onSecondary: Colors.black,
     secondaryContainer: d ? const Color(0xFF1B2B44) : const Color(0xFFDCEBFF),
     onSecondaryContainer: Pal.text,
     surface: Colors.transparent,
@@ -597,10 +618,11 @@ class Group extends StatelessWidget {
 
 /// Большой заголовок экрана (как в iOS) + стеклянные кнопки справа.
 class LargeHeader extends StatelessWidget {
-  const LargeHeader({super.key, required this.title, this.subtitle, this.actions = const []});
+  const LargeHeader({super.key, required this.title, this.subtitle, this.actions = const [], this.leading});
   final String title;
   final String? subtitle;
   final List<Widget> actions;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -609,6 +631,7 @@ class LargeHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -743,7 +766,7 @@ class KeyBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final f = fg ?? (color != null ? Colors.white : Pal.text);
+    final f = fg ?? (color != null ? Pal.on(color!) : Pal.text);
     final inner = text != null
         ? Text(text!, style: TextStyle(fontSize: size * 0.28, fontWeight: FontWeight.w600, color: f, letterSpacing: -0.3))
         : Icon(icon, color: f, size: size * 0.4);
@@ -799,14 +822,14 @@ class ControlTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               if (ic != null)
-                Icon(ic, color: c != null ? Colors.white : Pal.text, size: 22)
+                Icon(ic, color: c != null ? Pal.on(c) : Pal.text, size: 22)
               else
                 Text(emoji ?? '', style: const TextStyle(fontSize: 20)),
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600, color: c != null ? Colors.white : Pal.text, letterSpacing: -0.2)),
+                      fontSize: 14, fontWeight: FontWeight.w600, color: c != null ? Pal.on(c) : Pal.text, letterSpacing: -0.2)),
             ],
           ),
         ),
@@ -859,7 +882,7 @@ class WideBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     final ic = icon ?? emojiIcon(emoji);
     final c = color;
-    final fc = c != null ? Colors.white : Pal.text;
+    final fc = c != null ? Pal.on(c) : Pal.text;
     final row = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -1050,3 +1073,57 @@ class ProjectorGlyph extends CustomPainter {
   @override
   bool shouldRepaint(covariant ProjectorGlyph old) => old.color != color;
 }
+
+
+/// Плитка прикола: сплошной цвет, эмодзи сверху, название снизу (как «Быстрые команды»).
+class FunTile extends StatelessWidget {
+  const FunTile({super.key, required this.emoji, required this.label, required this.color, required this.onTap, this.onLongPress});
+  final String emoji;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = Pal.on(color);
+    return Pressable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      scale: 0.93,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color.lerp(color, Colors.white, 0.14)!, color],
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 26)),
+            Text(label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13, height: 1.15, letterSpacing: -0.2)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Сетка плиток приколов, 3 в ряд; цвета идут по кругу.
+Widget funGrid(List<Widget> tiles) => GridView.count(
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.0,
+      children: tiles,
+    );

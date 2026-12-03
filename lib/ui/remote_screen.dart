@@ -8,6 +8,7 @@ import '../fun/fun.dart';
 import '../models.dart';
 import 'drivers_factory.dart';
 import 'fun_panel.dart';
+import 'ir_calibrate.dart';
 import 'kit.dart';
 import 'pads.dart';
 import 'phone_pad.dart';
@@ -138,7 +139,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
               onSubmitted: (_) => _submitCode(),
             ),
             const SizedBox(height: 12),
-            WideBtn(text: _sendingCode ? 'Подключаю…' : 'Подключить', color: Pal.accent, onTap: _sendingCode ? () {} : _submitCode),
+            WideBtn(text: _sendingCode ? 'Подключаю…' : 'Подключить', color: Pal.brand, onTap: _sendingCode ? () {} : _submitCode),
           ],
         ),
       ),
@@ -295,6 +296,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                             children: [
                               status(),
                               const SizedBox(height: 20),
+                              if (drv is IrDriver && drv.needsSetup) IrSetupCard(driver: drv, onDone: () => setState(() {})),
                               if (drv is IrDriver && drv.variantCount > 1 && d.extra['irKind'] != 'projector') _variantChip(drv),
                               _Pad(device: d, driver: drv, press: _press, state: drv.st),
                               AllButtons(driver: drv),

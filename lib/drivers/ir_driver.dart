@@ -75,6 +75,42 @@ class IrDriver extends RemoteDriver {
   int get variantCount => _variants.length;
   int get variant => _variant;
 
+  /// Найденный при настройке «свой» набор кодов проектора (быстро, без лишних сигналов).
+  int? get locked {
+    final v = int.tryParse(device.extra['irLock'] ?? '');
+    if (v == null || v < 0 || v >= _variants.length) return null;
+    return v;
+  }
+
+  bool get needsSetup => isSmart && device.extra['irKind'] == 'projector' && _variants.length > 1 && locked == null;
+
+  /// Кнопка для проверки варианта: то, что видно на экране.
+  static const List<String> _testKeys = ['menu', 'volUp', 'input', 'freeze', 'blank'];
+
+  /// Отправить проверочную кнопку только из варианта i.
+  Future<bool> testVariant(int i) async {
+    if (_remote == null) await connect();
+    if (i < 0 || i >= _variants.length) return false;
+    for (final k in _testKeys) {
+      for (final b in _variants[i].buttons) {
+        if (keyNamesOf(b).contains(k)) return _fire(b);
+      }
+    }
+    return false;
+  }
+
+  Future<void> lock(int? i) async {
+    if (i == null) {
+      device.extra.remove('irLock');
+    } else {
+      device.extra['irLock'] = '$i';
+      _variant = i;
+      device.extra['irVariant'] = '$i';
+      _build();
+    }
+    await Storage.instance.save();
+  }
+
   /// Не сработало — попробовать другой набор кодов.
   Future<void> nextVariant() async {
     if (_variants.length < 2) return;
@@ -125,9 +161,18 @@ class IrDriver extends RemoteDriver {
   }
 
   /// Все разные коды кнопки у всех вариантов (для включения — шлём все).
-  List<IrButton> _all(List<String> keyNames) {
+  List<IrButton> _all(List<String> keyNames, {bool useLock = true}) {
     final out = <IrButton>[];
     final seen = <String>{};
+    final l = useLock ? locked : null;
+    if (l != null) {
+      // Свой пульт найден — шлём только его код (быстро и без двойных нажатий).
+      for (final n in keyNames) {
+        for (final b in _variants[l].buttons) {
+          if (keyNamesOf(b).contains(n)) return [b];
+        }
+      }
+    }
     final order = <IrRemote>[
       if (_variants.isNotEmpty) _variants[_variant],
       for (var i = 0; i < _variants.length; i++)
@@ -250,7 +295,9 @@ class IrDriver extends RemoteDriver {
         RKey.freezeOn || RKey.freezeOff => const ['freeze'],
         _ => [key.name],
       };
-      final all = _all(names);
+      // Питание — всегда все коды (это самое важное и уже проверено, что работает).
+      final isPower = key == RKey.power || key == RKey.powerOn || key == RKey.powerOff;
+      final all = _all(names, useLock: !isPower);
       if (all.isEmpty) return;
       if (key == RKey.powerOff) {
         // выключение: два нажатия (проектор переспрашивает)
@@ -308,6 +355,15 @@ class IrDriver extends RemoteDriver {
     }
     if (isSmart && _variants.isNotEmpty) {
       final want = _norm(name);
+      final l = locked;
+      if (l != null) {
+        for (final b in _variants[l].buttons) {
+          if (_norm(b.name) == want) {
+            await _fire(b);
+            return;
+          }
+        }
+      }
       final seen = <String>{};
       for (final r in _ordered) {
         for (final b in r.buttons) {

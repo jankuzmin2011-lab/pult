@@ -930,5 +930,5 @@ final List<FunTrick> funTricks = [
   FunTrick('🫨', 'Дрожь', 'Стрелки нажимаются сами 20 раз', (r) => r.has(RKey.up) && r.has(RKey.left), _jitter),
   FunTrick('🤪', 'Пульт сошёл с ума', 'Случайные кнопки каждую секунду', (r) => r.has(RKey.volUp) || r.has(RKey.up),
       _crazyRemote),
-  FunTrick('😵', 'Моргнуть', 'Выключает и через 4 секунды включает обратно', (r) => r.has(RKey.power), _blink),
+  FunTrick('😵', 'Моргнуть', 'Выключает и через 4 секунды включает обратно', (r) => r.has(RKey.power) && !r.isProjector, _blink),
 ];

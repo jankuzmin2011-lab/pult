@@ -271,8 +271,8 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
                       subtitle: '${f.type.title} · ${f.ip}',
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                        decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(20)),
-                        child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                        decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
+                        child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.black)),
                       ),
                       onTap: () => _quickAdd(f),
                     ),
@@ -684,7 +684,7 @@ class _DevicesPageState extends State<DevicesPage> with _DevicesListener<Devices
                 ),
             ]),
           const SizedBox(height: 16),
-          WideBtn(text: 'Подключить устройство', icon: Icons.add_rounded, color: Pal.accent, onTap: () => connectFlow(context)),
+          WideBtn(text: 'Подключить устройство', icon: Icons.add_rounded, color: Pal.brand, onTap: () => connectFlow(context)),
           const SizedBox(height: 10),
           WideBtn(
             text: 'Проектор Epson: настройка',
@@ -821,7 +821,7 @@ class _MorePageState extends State<MorePage> {
             ),
           ]),
           const SizedBox(height: 28),
-          Center(child: Text('Пульт 7.4', style: T.caption)),
+          Center(child: Text('Пульт 8.0', style: T.caption)),
         ],
       ),
     );

@@ -178,7 +178,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
           WideBtn(
             text: _checking ? 'Проверяю…' : 'Проверить',
             icon: Icons.network_check_rounded,
-            color: Pal.accent,
+            color: Pal.brand,
             onTap: _checking ? () {} : _check,
           ),
           if (p != null) ...[

@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../drivers/driver.dart';
+import '../drivers/ir_driver.dart';
 import '../fun/fun.dart';
 import '../ir/ir.dart';
 import '../models.dart';
@@ -19,6 +20,7 @@ import 'bt_setup_screen.dart';
 import 'drivers_factory.dart';
 import 'epson_screen.dart';
 import 'home_pages.dart';
+import 'ir_calibrate.dart';
 import 'ir_setup_screen.dart';
 import 'kit.dart';
 
@@ -292,15 +294,22 @@ class _CategoryPageState extends State<CategoryPage> {
     ]);
   }
 
+  int _tileN = 0;
+
+  /// Плитка прикола со следующим цветом из палитры.
+  Widget _tile({required String emoji, required String label, required VoidCallback onTap}) =>
+      FunTile(emoji: emoji, label: label, color: Pal.tiles[_tileN++ % Pal.tiles.length], onTap: onTap);
+
   List<Widget> _funTiles() {
-    Widget show(String e, String t, int tab) => _FunTile(emoji: e, label: t, onTap: () => _push(context, ShowScreen(initialTab: tab)));
+    _tileN = 0;
+    Widget show(String e, String t, int tab) => _tile(emoji: e, label: t, onTap: () => _push(context, ShowScreen(initialTab: tab)));
     final screen = <Widget>[
       show('🖼️', 'Картинки', 1),
       show('✨', 'Анимации', 2),
       show('🔊', 'Звуки', 3),
-      _FunTile(emoji: '📢', label: 'Бегущая строка', onTap: () => openMarquee(context)),
-      _FunTile(emoji: '🎡', label: 'Колесо удачи', onTap: () => openWheel(context)),
-      _FunTile(emoji: '🎲', label: 'Кубик', onTap: () => DiceScreen.open(context)),
+      _tile(emoji: '📢', label: 'Бегущая строка', onTap: () => openMarquee(context)),
+      _tile(emoji: '🎡', label: 'Колесо удачи', onTap: () => openWheel(context)),
+      _tile(emoji: '🎲', label: 'Кубик', onTap: () => DiceScreen.open(context)),
       show('📷', 'Своё фото', 4),
       show('⭐', 'Избранное', 0),
     ];
@@ -309,14 +318,14 @@ class _CategoryPageState extends State<CategoryPage> {
         return const [];
       case Cat.tv:
         return [
-          _FunTile(emoji: '😈', label: 'С пультом', onTap: () => _withDevice(1)),
+          _tile(emoji: '😈', label: 'С пультом', onTap: () => _withDevice(1)),
           ...screen,
         ];
       case Cat.phone:
         return [
-          _FunTile(emoji: '💨', label: 'Пук', onTap: _fart),
-          _FunTile(emoji: '📲', label: 'Пук другу', onTap: () => _withDevice(0)),
-          _FunTile(
+          _tile(emoji: '💨', label: 'Пук', onTap: _fart),
+          _tile(emoji: '📲', label: 'Пук другу', onTap: () => _withDevice(0)),
+          _tile(
             emoji: '🔦',
             label: TorchDisco.running ? 'Стоп диско' : 'Диско-фонарик',
             onTap: () {
@@ -325,9 +334,9 @@ class _CategoryPageState extends State<CategoryPage> {
             },
           ),
           show('🔊', 'Звуки', 3),
-          _FunTile(emoji: '📢', label: 'Бегущая строка', onTap: () => openMarquee(context)),
-          _FunTile(emoji: '🎲', label: 'Кубик', onTap: () => DiceScreen.open(context)),
-          _FunTile(emoji: '🎡', label: 'Колесо удачи', onTap: () => openWheel(context)),
+          _tile(emoji: '📢', label: 'Бегущая строка', onTap: () => openMarquee(context)),
+          _tile(emoji: '🎲', label: 'Кубик', onTap: () => DiceScreen.open(context)),
+          _tile(emoji: '🎡', label: 'Колесо удачи', onTap: () => openWheel(context)),
         ];
     }
   }
@@ -338,7 +347,7 @@ class _CategoryPageState extends State<CategoryPage> {
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 1.05,
+        childAspectRatio: 1.7,
         children: tiles,
       );
 
@@ -405,8 +414,8 @@ class _CategoryPageState extends State<CategoryPage> {
                   subtitle: f.ip,
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(20)),
-                    child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                    decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
+                    child: const Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.black)),
                   ),
                   onTap: () => _addAndOpen(
                     context,
@@ -434,6 +443,13 @@ class _CategoryPageState extends State<CategoryPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: LargeHeader(
                 title: cat.title,
+                leading: GestureDetector(
+                  onTap: _fart,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(13),
+                    child: Image.asset('assets/mascot.png', width: 44, height: 44),
+                  ),
+                ),
                 actions: [
                   if (cat == Cat.tv) GlassIconButton(icon: Icons.cast_rounded, onTap: () => showCastSheet(context)),
                 ],
@@ -458,7 +474,7 @@ class _CategoryPageState extends State<CategoryPage> {
                             device: list[_page.clamp(0, list.length - 1).toInt()],
                           )
                   else
-                    _grid(_funTiles()),
+                    funGrid(_funTiles()),
                 ],
               ),
             ),
@@ -491,57 +507,21 @@ class _BrandTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null)
-              IconBadge(icon: icon, color: color, size: 44)
-            else
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: color.withAlpha(40), shape: BoxShape.circle),
-                child: Text(name.substring(0, 1),
-                    style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 20, fontFamily: 'InterDisplay')),
+            if (icon != null) ...[
+              Icon(icon, color: Pal.text, size: 26),
+              const SizedBox(height: 6),
+              Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Pal.muted)),
+            ] else
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(name.toUpperCase(),
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w800, color: Pal.text, letterSpacing: 0.6, fontFamily: 'InterDisplay')),
               ),
-            const SizedBox(height: 8),
-            Text(name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Pal.text)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FunTile extends StatelessWidget {
-  const _FunTile({required this.emoji, required this.label, required this.onTap});
-  final String emoji;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      scale: 0.92,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Pal.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Pal.line, width: 0.7),
-        ),
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 30)),
-            const SizedBox(height: 8),
-            Text(label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Pal.text)),
           ],
         ),
       ),
@@ -560,6 +540,30 @@ class ProjectorTricks extends StatefulWidget {
 }
 
 class _ProjectorTricksState extends State<ProjectorTricks> {
+  /// Самые смешные и надёжные через ИК — показываем первыми.
+  static const List<String> _bestTitles = [
+    'Ловушка-стоп-кадр',
+    'Проектор тормозит',
+    'Ложное выключение',
+    'Проектор чихает',
+    'Гроза',
+    'Проектор засыпает',
+    'Старая кассета',
+    'Полтергейст',
+    'Потеря сигнала',
+    'Горки громкости',
+    'Громкий урок',
+    'Танец формата',
+  ];
+
+  Widget _trickTile(FunTrick t, int i) => FunTile(
+        emoji: t.emoji,
+        label: t.title,
+        color: Pal.tiles[i % Pal.tiles.length],
+        onTap: () => _runner.start(t),
+        onLongPress: () => snack(context, t.about),
+      );
+
   late final RemoteDriver _driver = DriverPool.acquire(widget.device);
   late final FunRunner _runner = FunRunner(_driver)
     ..onStart = (t) => Storage.instance.log(t.emoji, '${t.title} · ${widget.device.name}');
@@ -583,6 +587,14 @@ class _ProjectorTricksState extends State<ProjectorTricks> {
   @override
   Widget build(BuildContext context) {
     final tricks = funTricks.where((t) => t.available(_runner)).toList();
+    final best = <FunTrick>[
+      for (final name in _bestTitles)
+        for (final t in tricks)
+          if (t.title == name) t,
+    ];
+    final rest = [for (final t in tricks) if (!best.contains(t)) t];
+    if (best.isEmpty) best.addAll(rest.take(9));
+    rest.removeWhere(best.contains);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -614,45 +626,22 @@ class _ProjectorTricksState extends State<ProjectorTricks> {
             );
           },
         ),
+        if (_driver is IrDriver && (_driver as IrDriver).needsSetup)
+          IrSetupCard(driver: _driver as IrDriver, onDone: () => setState(() {})),
         if (tricks.isEmpty)
           Glass(child: Text('Загружаю…', style: T.sub))
-        else
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.05,
-            children: [
-              for (final t in tricks)
-                Pressable(
-                  onTap: () => _runner.start(t),
-                  onLongPress: () => snack(context, t.about),
-                  scale: 0.92,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Pal.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Pal.line, width: 0.7),
-                    ),
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(t.emoji, style: const TextStyle(fontSize: 30)),
-                        const SizedBox(height: 8),
-                        Text(t.title,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Pal.text)),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        else ...[
+          funGrid([for (var i = 0; i < best.length; i++) _trickTile(best[i], i)]),
+          if (rest.isNotEmpty)
+            Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                title: Text('Ещё приколы (${rest.length})', style: T.headline),
+                children: [funGrid([for (var i = 0; i < rest.length; i++) _trickTile(rest[i], i + best.length)])],
+              ),
+            ),
+        ],
       ],
     );
   }
