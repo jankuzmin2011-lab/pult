@@ -121,6 +121,17 @@ class IrDriver extends RemoteDriver {
     setState(ConnState.connected, 'Код ${_variant + 1} из ${_variants.length}');
   }
 
+  /// Код питания, найденный автоподбором (точно работает с этим устройством).
+  IrButton? get _foundPower {
+    final j = device.extra['irPower'];
+    if (j == null || j.isEmpty) return null;
+    try {
+      return IrButton('Power', 'power', Map<String, dynamic>.from(jsonDecode(j) as Map));
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _build() {
     final names = RKey.values.asNameMap();
     _keys.clear();
@@ -139,6 +150,8 @@ class IrDriver extends RemoteDriver {
         }
       }
     }
+    final fp = _foundPower;
+    if (fp != null) _keys[RKey.power] = fp;
   }
 
   /// «Отпечаток» сигнала: форма импульсов без мелких отличий записи.
@@ -197,7 +210,9 @@ class IrDriver extends RemoteDriver {
       s.add(RKey.play);
       s.add(RKey.pause);
     }
-    if (s.contains(RKey.power)) {
+    // У проекторов «Вкл» и «Выкл» — разные действия (выключение — двойное нажатие).
+    // У телевизоров одна кнопка-переключатель: отдельные «Вкл»/«Выкл» только путают.
+    if (s.contains(RKey.power) && device.extra['irKind'] == 'projector') {
       s.add(RKey.powerOn);
       s.add(RKey.powerOff);
     }
@@ -297,7 +312,8 @@ class IrDriver extends RemoteDriver {
       };
       // Питание — всегда все коды (это самое важное и уже проверено, что работает).
       final isPower = key == RKey.power || key == RKey.powerOn || key == RKey.powerOff;
-      final all = _all(names, useLock: !isPower);
+      final fp = _foundPower;
+      final all = isPower && fp != null ? [fp] : _all(names, useLock: !isPower);
       if (all.isEmpty) return;
       if (key == RKey.powerOff) {
         // выключение: два нажатия (проектор переспрашивает)
@@ -313,6 +329,25 @@ class IrDriver extends RemoteDriver {
       for (final b in all) {
         if (!await _fire(b)) return;
         await Future<void>.delayed(const Duration(milliseconds: 70));
+      }
+      return;
+    }
+    // Телевизор: одна кнопка питания (переключатель). Шлём её ОДИН раз —
+    // двойное нажатие выключает и сразу включает обратно. Для «умного» пульта марки
+    // шлём коды питания всех пультов этой марки: телевизор отзовётся только на свой.
+    final tvPower = device.extra['irKind'] != 'projector' &&
+        (key == RKey.power || ((key == RKey.powerOn || key == RKey.powerOff) && !_keys.containsKey(key)));
+    if (tvPower) {
+      final fp = _foundPower;
+      final codes = fp != null
+          ? [fp]
+          : isSmart && _variants.length > 1
+          ? _all(const ['power'], useLock: false)
+          : [if (_keys[RKey.power] != null) _keys[RKey.power]!];
+      if (codes.isEmpty && _keys[key] != null) codes.add(_keys[key]!);
+      for (var i = 0; i < codes.length; i++) {
+        if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 220));
+        if (!await _fire(codes[i])) return;
       }
       return;
     }
@@ -332,8 +367,8 @@ class IrDriver extends RemoteDriver {
           b = _keys[RKey.freeze];
         case RKey.powerOff:
           {
-            // Многие проекторы выключаются двумя нажатиями
-            final p = _keys[RKey.powerOff] ?? _keys[RKey.power];
+            // Проекторы выключаются двумя нажатиями (второе — подтверждение)
+            final p = _keys[RKey.power];
             if (p != null && await _fire(p)) {
               await Future<void>.delayed(const Duration(milliseconds: 1500));
               await _fire(p);

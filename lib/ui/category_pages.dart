@@ -218,9 +218,9 @@ class _CategoryPageState extends State<CategoryPage> {
   }
 
   /// Подобрать ИК-пульт перебором (проектор сам покажет, какой код подошёл).
-  Future<void> _autoFind() async {
+  Future<void> _autoFind([String kind = 'projector']) async {
     final d = await Navigator.of(context).push<Device>(
-      MaterialPageRoute(builder: (_) => const IrUniversalScreen(kind: 'projector')),
+      MaterialPageRoute(builder: (_) => IrUniversalScreen(kind: kind)),
     );
     if (mounted) await _addAndOpen(context, d);
   }
@@ -246,7 +246,7 @@ class _CategoryPageState extends State<CategoryPage> {
           ir('ViewSonic', Pal.orange),
           ir('Sony', Pal.pink),
           ir('Panasonic', Pal.accent),
-          _BrandTile(name: 'Автоподбор', icon: Icons.auto_fix_high_rounded, color: Pal.green, onTap: _autoFind),
+          _BrandTile(name: 'Автоподбор', icon: Icons.auto_fix_high_rounded, color: Pal.green, onTap: () => _autoFind('projector')),
           _BrandTile(name: 'Другая', icon: Icons.more_horiz_rounded, color: Pal.muted, onTap: _otherBrand),
         ];
       case Cat.tv:
@@ -255,6 +255,10 @@ class _CategoryPageState extends State<CategoryPage> {
           brand('Samsung', Pal.accent),
           brand('LG', Pal.pink),
           brand('Sony', Pal.indigo),
+          brand('Philips', Pal.cyan),
+          brand('TCL', Pal.purple),
+          brand('Hisense', Pal.green),
+          _BrandTile(name: 'Автоподбор', icon: Icons.auto_fix_high_rounded, color: Pal.green, onTap: () => _autoFind('tv')),
           _BrandTile(name: 'Другая', icon: Icons.more_horiz_rounded, color: Pal.muted, onTap: _otherBrand),
           _BrandTile(name: 'Поиск Wi-Fi', icon: Icons.wifi_find_rounded, color: Pal.green, onTap: () => connectFlow(context)),
         ];

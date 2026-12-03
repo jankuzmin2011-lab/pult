@@ -834,7 +834,7 @@ class _MorePageState extends State<MorePage> {
                   child: Image.asset('assets/mascot.png', width: 64, height: 64),
                 ),
                 const SizedBox(height: 8),
-                Text('Пульт 12.1', style: T.caption),
+                Text('Пульт 12.2', style: T.caption),
               ],
             ),
           ),

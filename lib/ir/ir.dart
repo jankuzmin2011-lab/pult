@@ -33,10 +33,16 @@ class IrBlaster {
     final isNec = proto == 'NEC' || proto == 'NECext' || (p.pattern.isNotEmpty && p.pattern.first > 8000 && p.pattern.first < 10000);
     var body = List<int>.of(p.pattern);
     if (body.length.isEven) body = body.sublist(0, body.length - 1); // заканчиваем импульсом
+    // Samsung: настоящий пульт шлёт кадр минимум дважды — некоторые телевизоры
+    // принимают кнопку только со второго кадра.
+    final isSamsung = proto == 'Samsung32' ||
+        (proto == null && p.pattern.length > 2 && (p.pattern[0] - 4500).abs() < 600 && (p.pattern[1] - 4500).abs() < 600);
+    final frameLen = body.fold<int>(0, (s, v) => s + v);
     final pattern = <int>[
       9000, 2250, 560, 45000, // «разбудить» приёмник
       ...body,
       if (isNec) ...[40000, 9000, 2250, 560],
+      if (isSamsung) ...[frameLen < 100000 ? 108000 - frameLen : 10000, ...body],
     ];
     try {
       IrPulse.tick.value++;

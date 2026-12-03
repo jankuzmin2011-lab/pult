@@ -340,7 +340,7 @@ class ProjectorPad extends StatelessWidget {
     final power = <Widget>[
       if (has(RKey.powerOn)) t('Включить', Icons.power_settings_new_rounded, RKey.powerOn, color: Pal.green),
       if (has(RKey.powerOff)) t('Выключить', Icons.power_off_rounded, RKey.powerOff, color: Pal.red),
-      if (!has(RKey.powerOn) && !has(RKey.powerOff) && has(RKey.power))
+      if (has(RKey.power) && !(has(RKey.powerOn) && has(RKey.powerOff)))
         t('Вкл / Выкл', Icons.power_settings_new_rounded, RKey.power, color: Pal.red),
     ];
 

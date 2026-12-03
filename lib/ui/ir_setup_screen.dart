@@ -1,5 +1,6 @@
 // Настройка ИК-пульта: выбор марки, проверка вариантов, автоподбор.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -355,11 +356,25 @@ class _IrUniversalScreenState extends State<IrUniversalScreen> {
       return;
     }
     final name = code.model.toLowerCase();
-    final match = remotes.firstWhere(
-      (r) => name.contains(r.model.toLowerCase()),
-      orElse: () => remotes.first,
+    var idx = remotes.indexWhere((r) => name.contains(r.model.toLowerCase()));
+    if (idx < 0) idx = 0;
+    // Пульт марки целиком + точный код питания, который только что сработал.
+    Navigator.pop(
+      context,
+      Device(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        name: code.brand.replaceAll('_', ' '),
+        ip: '',
+        type: DeviceType.ir,
+        extra: {
+          'irRemote': '${widget.kind}|${code.brand}|smart',
+          'irKind': widget.kind,
+          'brand': code.brand,
+          'irPower': jsonEncode(code.signal),
+          'irVariant': '$idx',
+        },
+      ),
     );
-    Navigator.pop(context, _irDevice(match));
   }
 
   @override
