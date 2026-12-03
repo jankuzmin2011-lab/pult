@@ -51,9 +51,22 @@ class _SecretPageState extends State<SecretPage> {
 
   List<Device> get _projectors => Storage.instance.devices.where((d) => d.isProjector).toList();
 
+  /// Добавили или удалили устройство — обновиться (и выбрать проектор, если ещё не выбран).
+  void _changed() {
+    if (!mounted) return;
+    final list = _projectors;
+    final d = _device;
+    if ((d == null || !list.any((x) => x.id == d.id)) && list.isNotEmpty) {
+      _select(list.first);
+    } else {
+      setState(() {});
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    Storage.instance.rev.addListener(_changed);
     final list = _projectors;
     if (list.isNotEmpty) {
       final last = Storage.instance.lastDeviceId;
@@ -96,6 +109,7 @@ class _SecretPageState extends State<SecretPage> {
 
   @override
   void dispose() {
+    Storage.instance.rev.removeListener(_changed);
     _stopAll();
     _runner?.dispose();
     if (_device != null) DriverPool.release(_device!);

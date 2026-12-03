@@ -497,7 +497,7 @@ class HeroCard extends StatelessWidget {
                       DeviceIcon(device: d, size: 18),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('${d.type.title} · ${d.via}',
+                        child: Text(d.type == DeviceType.ir ? 'ИК-пульт' : '${d.type.title} · ${d.via}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 13, fontWeight: FontWeight.w500)),

@@ -516,14 +516,19 @@ class _BrandTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[
-              Icon(icon, color: Pal.text, size: 26),
-              const SizedBox(height: 6),
-              Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Pal.muted)),
-            ] else
+            if (icon != null)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, color: Pal.text, size: 20),
+                    const SizedBox(width: 6),
+                    Text(name, maxLines: 1, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Pal.text)),
+                  ],
+                ),
+              )
+            else
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(name.toUpperCase(),

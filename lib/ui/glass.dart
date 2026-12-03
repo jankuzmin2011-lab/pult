@@ -258,8 +258,11 @@ class GlassNavBar extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 items[i].$2,
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.fade,
                                 style: TextStyle(
-                                  fontSize: 10.5,
+                                  fontSize: items.length > 4 ? 9.5 : 10.5,
                                   fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
                                   color: i == index ? Pal.accentLight : Pal.text.withAlpha(210),
                                 ),
