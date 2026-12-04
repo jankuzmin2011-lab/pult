@@ -447,15 +447,19 @@ class _EmptyHero extends StatelessWidget {
 
 /// Карточка устройства как банковская карта, со стеклянными кнопками.
 class HeroCard extends StatelessWidget {
-  const HeroCard({super.key, required this.device, required this.onOpen, required this.onMenu});
+  const HeroCard({super.key, required this.device, required this.onOpen, required this.onMenu, this.offset = 0});
   final Device device;
   final VoidCallback onOpen;
   final VoidCallback onMenu;
+
+  /// Сдвиг страницы в карусели (−1…1) — для эффекта глубины.
+  final double offset;
 
   @override
   Widget build(BuildContext context) {
     final d = device;
     final tint = deviceTint(d);
+    final o = offset.clamp(-1.0, 1.0).toDouble();
     return Pressable(
       onTap: onOpen,
       onLongPress: onMenu,
@@ -464,68 +468,189 @@ class HeroCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(30),
-          gradient: LinearGradient(
-            colors: [Color.lerp(tint, Colors.black, 0.25)!, Color.lerp(tint, Colors.black, 0.72)!, const Color(0xFF0B0C10)],
-            stops: const [0, 0.55, 1],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF202127), Color(0xFF111215), Color(0xFF0A0A0C)],
+            stops: [0, 0.6, 1],
           ),
-          border: Border.all(color: const Color(0x26FFFFFF), width: 0.7),
+          border: Border.all(color: const Color(0x1AFFFFFF), width: 0.7),
+          boxShadow: Pal.dark ? null : const [BoxShadow(color: Color(0x29000000), blurRadius: 30, offset: Offset(0, 14))],
         ),
         child: Stack(
           children: [
-            Positioned(right: -22, top: -6, child: DeviceIcon(device: d, size: 170, color: const Color(0x24FFFFFF))),
+            // студийный свет за устройством
+            Positioned.fill(
+              child: Transform.translate(
+                offset: Offset(-o * 40, 0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0, -0.05),
+                      radius: 0.75,
+                      colors: [
+                        Color.lerp(tint, Colors.white, 0.55)!.withAlpha(70),
+                        tint.withAlpha(22),
+                        tint.withAlpha(0),
+                      ],
+                      stops: const [0, 0.5, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // отражение-«пол»
             Positioned(
-              left: -70,
-              top: -90,
-              child: Container(
-                width: 240,
-                height: 240,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [Color(0x30FFFFFF), Color(0x00FFFFFF)]),
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 110,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.white.withAlpha(0), Colors.white.withAlpha(8)],
+                  ),
+                ),
+              ),
+            ),
+            // само устройство (глубина при листании)
+            Positioned(
+              left: 24,
+              right: 24,
+              top: 58,
+              height: 150,
+              child: Transform.translate(
+                offset: Offset(-o * 110, o.abs() * 14),
+                child: Transform.scale(
+                  scale: 1 - o.abs() * 0.14,
+                  child: Opacity(opacity: (1 - o.abs() * 0.6).clamp(0.0, 1.0).toDouble(), child: DeviceStage(device: d, height: 150)),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
-              child: Column(
+              padding: const EdgeInsets.fromLTRB(20, 16, 10, 0),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      DeviceIcon(device: d, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(d.type == DeviceType.ir ? 'ИК-пульт' : '${d.type.title} · ${d.via}',
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(d.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 13, fontWeight: FontWeight.w500)),
-                      ),
-                      GestureDetector(
-                        onTap: onMenu,
-                        child: const Padding(
-                          padding: EdgeInsets.all(4),
-                          child: Icon(Icons.more_horiz_rounded, color: Color(0xCCFFFFFF)),
+                            style: const TextStyle(
+                                fontFamily: 'InterDisplay',
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                                letterSpacing: -0.5)),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(color: Color(0xFF30D158), shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                d.type == DeviceType.ir ? 'ИК-пульт' : (d.ip.isEmpty ? d.via : '${d.via} · ${d.ip}'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const Spacer(),
-                  Text(d.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontFamily: 'InterDisplay', fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: -0.6)),
-                  const SizedBox(height: 2),
-                  Text(d.ip.isEmpty ? 'Без Wi-Fi' : d.ip, style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 13)),
-                  const SizedBox(height: 12),
-                  QuickActions(device: d, onOpen: onOpen),
+                  GestureDetector(
+                    onTap: onMenu,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: const BoxDecoration(color: Color(0x1FFFFFFF), shape: BoxShape.circle),
+                      child: const Icon(Icons.more_horiz_rounded, color: Color(0xDDFFFFFF), size: 20),
+                    ),
+                  ),
                 ],
               ),
             ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 12,
+              child: QuickActions(device: d, onOpen: onOpen),
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Витрина, когда устройств ещё нет: настоящая картинка и одна понятная подпись.
+class EmptyStage extends StatelessWidget {
+  const EmptyStage({super.key, required this.projector});
+  final bool projector;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 250,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(30),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF202127), Color(0xFF0B0B0D)],
+        ),
+        border: Border.all(color: const Color(0x1AFFFFFF), width: 0.7),
+        boxShadow: Pal.dark ? null : const [BoxShadow(color: Color(0x29000000), blurRadius: 30, offset: Offset(0, 14))],
+      ),
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -0.1),
+                  radius: 0.8,
+                  colors: [Color(0x33A9C8FF), Color(0x00A9C8FF)],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 30,
+            right: 30,
+            top: 26,
+            height: 150,
+            child: Floating(
+              child: Image.asset(projector ? 'assets/renders/ust.png' : 'assets/renders/tv.png', fit: BoxFit.contain),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 22,
+            child: Column(
+              children: [
+                Text(projector ? 'Добавьте проектор' : 'Добавьте телевизор',
+                    style: const TextStyle(
+                        fontFamily: 'InterDisplay', fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: -0.4)),
+                const SizedBox(height: 4),
+                const Text('Выберите марку ниже', style: TextStyle(fontSize: 13, color: Color(0x99FFFFFF))),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -829,12 +954,9 @@ class _MorePageState extends State<MorePage> {
           Center(
             child: Column(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Image.asset('assets/mascot.png', width: 64, height: 64),
-                ),
+                Image.asset('assets/renders/ust.png', width: 120),
                 const SizedBox(height: 8),
-                Text('Пульт 12.2', style: T.caption),
+                Text('Пульт 13', style: T.caption),
               ],
             ),
           ),

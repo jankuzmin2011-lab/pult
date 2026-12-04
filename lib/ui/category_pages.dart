@@ -367,11 +367,17 @@ class _CategoryPageState extends State<CategoryPage> {
       );
 
   Widget _cardsCarousel(List<Device> list) {
-    if (list.isEmpty) return const SizedBox();
+    if (list.isEmpty) {
+      if (cat == Cat.phone) return const SizedBox();
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Appear(child: EmptyStage(projector: cat == Cat.projector)),
+      );
+    }
     return Column(
       children: [
         SizedBox(
-          height: 236,
+          height: 320,
           child: PageView.builder(
             controller: _cards,
             itemCount: list.length,
@@ -382,24 +388,35 @@ class _CategoryPageState extends State<CategoryPage> {
             itemBuilder: (context, i) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 5),
               child: Appear(
-                child: HeroCard(
-                  key: ValueKey(list[i].id),
-                  device: list[i],
-                  onOpen: () => openDevice(context, list[i]),
-                  onMenu: () => deviceMenu(context, list[i]),
+                child: AnimatedBuilder(
+                  animation: _cards,
+                  builder: (context, _) {
+                    var o = 0.0;
+                    if (_cards.hasClients && _cards.position.haveDimensions) {
+                      o = (_cards.page ?? _page.toDouble()) - i;
+                    }
+                    return HeroCard(
+                      key: ValueKey(list[i].id),
+                      device: list[i],
+                      offset: o,
+                      onOpen: () => openDevice(context, list[i]),
+                      onMenu: () => deviceMenu(context, list[i]),
+                    );
+                  },
                 ),
               ),
             ),
           ),
         ),
         if (list.length > 1) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (var i = 0; i < list.length; i++)
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   width: i == _page ? 18 : 6,
                   height: 6,
@@ -460,7 +477,6 @@ class _CategoryPageState extends State<CategoryPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: LargeHeader(
                 title: cat.title,
-                leading: MascotButton(onTap: _fart),
                 actions: [
                   if (cat == Cat.tv) GlassIconButton(icon: Icons.cast_rounded, onTap: () => showCastSheet(context)),
                 ],
@@ -473,19 +489,21 @@ class _CategoryPageState extends State<CategoryPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SectionTitle(list.isEmpty ? 'Подключить' : 'Добавить ещё'),
+                  SectionTitle(list.isEmpty ? 'Марка' : 'Добавить ещё'),
                   _grid(_addTiles()),
                   if (cat != Cat.projector) _nearby(),
-                  const SectionTitle('Приколы'),
-                  if (cat == Cat.projector)
-                    list.isEmpty
-                        ? Glass(child: Text('Добавьте проектор — и здесь появятся приколы', style: T.sub))
-                        : ProjectorTricks(
-                            key: ValueKey(list[_page.clamp(0, list.length - 1).toInt()].id),
-                            device: list[_page.clamp(0, list.length - 1).toInt()],
-                          )
-                  else
+                  if (cat == Cat.projector) ...[
+                    if (list.isNotEmpty) ...[
+                      const SectionTitle('Приколы'),
+                      ProjectorTricks(
+                        key: ValueKey(list[_page.clamp(0, list.length - 1).toInt()].id),
+                        device: list[_page.clamp(0, list.length - 1).toInt()],
+                      ),
+                    ],
+                  ] else ...[
+                    const SectionTitle('Приколы'),
                     funGrid(_funTiles()),
+                  ],
                 ],
               ),
             ),

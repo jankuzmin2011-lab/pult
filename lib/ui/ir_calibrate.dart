@@ -71,10 +71,7 @@ class _IrCalibrateScreenState extends State<IrCalibrateScreen> {
           child: Column(
             children: [
               const Spacer(),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(32),
-                child: Image.asset('assets/mascot.png', width: 132, height: 132),
-              ),
+              SizedBox(height: 170, child: DeviceStage(device: widget.driver.device, height: 170, hero: false)),
               const SizedBox(height: 22),
               Text(_sent ? 'На проекторе что-то появилось?' : 'Наведите телефон на проектор',
                   textAlign: TextAlign.center, style: T.title),
@@ -125,10 +122,7 @@ class IrSetupCard extends StatelessWidget {
           decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.asset('assets/mascot.png', width: 40, height: 40),
-              ),
+              Image.asset('assets/renders/projector.png', width: 52, height: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Text('Настроить пульт · 10 секунд',

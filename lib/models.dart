@@ -162,6 +162,10 @@ class Storage {
   int get glassMode => _prefs.getInt('glass') ?? 0;
   set glassMode(int v) => _prefs.setInt('glass', v);
 
+  /// Версия оформления: при большом обновлении дизайна один раз включаем новый стиль.
+  int get design => _prefs.getInt('design') ?? 0;
+  set design(int v) => _prefs.setInt('design', v);
+
   bool get introSeen => _prefs.getBool('intro') ?? false;
   set introSeen(bool v) => _prefs.setBool('intro', v);
 

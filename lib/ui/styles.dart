@@ -51,7 +51,7 @@ class StyleDef {
 const int kUltraStyle = 7;
 
 /// Названия всех стилей по порядку (0–2 — встроенные).
-List<String> get styleNames => ['Фирменный', 'Строгий', 'Хакер', for (final s in kStyles) s.name];
+List<String> get styleNames => ['Премиум', 'Строгий', 'Хакер', for (final s in kStyles) s.name];
 
 const List<StyleDef> kStyles = [
   // 3

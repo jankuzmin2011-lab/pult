@@ -294,6 +294,10 @@ class _RemoteScreenState extends State<RemoteScreen> {
                           ListView(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                             children: [
+                              if (deviceRender(d) != null) ...[
+                                DeviceStage(device: d, height: 128),
+                                const SizedBox(height: 10),
+                              ],
                               status(),
                               const SizedBox(height: 20),
                               if (drv is IrDriver && drv.needsSetup) IrSetupCard(driver: drv, onDone: () => setState(() {})),

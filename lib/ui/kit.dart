@@ -23,7 +23,8 @@ class Pal {
   /// Стиль: 0 — фирменный (обои как иконка), 1 — строгий, 2 — хакер.
   static int style = 0;
   static bool get hacker => style == 2;
-  static bool get yellowWall => style == 0 && !dark;
+  /// Жёлтых обоев больше нет — фирменный стиль теперь «Премиум» (чистый фон).
+  static bool get yellowWall => false;
 
   /// Дополнительный стиль (Фембой, Аниме, Космос…) или null.
   static StyleDef? get def => style >= 3 && style - 3 < kStyles.length ? kStyles[style - 3] : null;
@@ -34,7 +35,7 @@ class Pal {
 
   static Color _p(int darkC, int lightC, int hackC) => Color(hacker ? hackC : (dark ? darkC : lightC));
 
-  static Color get bg => def?.bg ?? _p(0xFF050608, 0xFFF2F2F7, 0xFF000000);
+  static Color get bg => def?.bg ?? _p(0xFF000000, 0xFFF2F2F7, 0xFF000000);
   static Color get surface => def?.surface ?? _p(0xFF111216, 0xFFFFFFFF, 0xFF06110A);
   static Color get surface2 => def?.surface2 ?? _p(0xFF1A1B21, 0xFFF0F0F4, 0xFF0B1A10);
   static Color get surface3 => def?.surface3 ?? _p(0xFF25262E, 0xFFE4E4EA, 0xFF132619);
@@ -51,11 +52,10 @@ class Pal {
   static Color get faint => def?.faint ?? (yellowWall ? const Color(0xFFB9A56C) : _p(0xFF55555E, 0xFFB0B0B6, 0xFF2D6B43));
 
   /// Цвет ссылок и выбранного.
-  static Color get accentLight => def?.accent ?? (yellowWall ? const Color(0xFF111114) : _p(0xFFFFDD2D, 0xFF7A5F00, 0xFF39FF88));
+  static Color get accentLight => def?.accent ?? _p(0xFF5AA9FF, 0xFF0A6CFF, 0xFF39FF88);
 
   /// Главные кнопки: жёлтые (на жёлтых обоях — чёрные, у хакера — зелёные).
-  static Color get brand =>
-      def?.brand ?? (yellowWall ? const Color(0xFF16161A) : (hacker ? const Color(0xFF39FF88) : const Color(0xFFFFDD2D)));
+  static Color get brand => def?.brand ?? _p(0xFFF5F5F7, 0xFF111114, 0xFF39FF88);
 
   /// Цвета плиток приколов.
   static const List<Color> tiles = [
@@ -340,9 +340,36 @@ class AppBackground extends StatelessWidget {
 /// Обои для стиля (и для мини-превью в настройках).
 CustomPainter wallpaperFor(int style, bool dark, [Color? tint]) {
   if (style == 2) return const _MatrixPainter();
-  if (style == 0) return _IconWallPainter(dark);
+  if (style == 0) return _StudioPainter(dark);
   if (style >= 3 && style - 3 < kStyles.length) return DoodleWallPainter(kStyles[style - 3]);
   return _BgPainter(tint ?? (dark ? const Color(0xFF2A4A78) : const Color(0xFF8FB8FF)), dark);
+}
+
+/// «Премиум»: ровный фон и еле заметный свет сверху, как в студии.
+class _StudioPainter extends CustomPainter {
+  const _StudioPainter(this.dark);
+  final bool dark;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final rect = Offset.zero & s;
+    c.drawRect(rect, Paint()..color = Pal.bg);
+    c.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0, -1.25),
+          radius: 1.1,
+          colors: dark
+              ? const [Color(0x1FFFFFFF), Color(0x08FFFFFF), Color(0x00FFFFFF)]
+              : const [Color(0xFFFFFFFF), Color(0x66FFFFFF), Color(0x00FFFFFF)],
+          stops: const [0, 0.45, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StudioPainter old) => old.dark != dark;
 }
 
 class _BgPainter extends CustomPainter {
@@ -377,81 +404,6 @@ class _BgPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BgPainter old) => old.tint != tint || old.dark != dark;
-}
-
-/// Обои «как иконка»: жёлтые (или ночные) с маленькими пультами, облачками и волнами.
-class _IconWallPainter extends CustomPainter {
-  const _IconWallPainter(this.dark);
-  final bool dark;
-
-  @override
-  void paint(Canvas c, Size s) {
-    final rect = Offset.zero & s;
-    if (dark) {
-      c.drawRect(rect, Paint()..color = const Color(0xFF0D0D11));
-      c.drawRect(
-        rect,
-        Paint()
-          ..shader = const RadialGradient(
-            center: Alignment(-0.5, -1.1),
-            radius: 1.25,
-            colors: [Color(0x66FFC800), Color(0x16FF9F0A), Color(0x00FF9F0A)],
-            stops: [0, 0.5, 1],
-          ).createShader(rect),
-      );
-    } else {
-      c.drawRect(
-        rect,
-        Paint()
-          ..shader = const RadialGradient(
-            center: Alignment(-0.45, -0.7),
-            radius: 1.5,
-            colors: [Color(0xFFFFE45C), Color(0xFFFFC800), Color(0xFFFF9F0A)],
-            stops: [0, 0.6, 1],
-          ).createShader(rect),
-      );
-    }
-    final ink = dark ? const Color(0x14FFD60A) : const Color(0x16000000);
-    final line = Paint()
-      ..color = ink
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    final fill = Paint()..color = ink;
-    final rnd = math.Random(7);
-    const cell = 112.0;
-    var row = 0;
-    for (var y = -cell / 2; y < s.height + cell; y += cell, row++) {
-      for (var x = -cell / 2 + (row.isOdd ? cell / 2 : 0); x < s.width + cell; x += cell) {
-        c.save();
-        c.translate(x + rnd.nextDouble() * 30 - 15, y + rnd.nextDouble() * 30 - 15);
-        c.rotate((rnd.nextDouble() - 0.5) * 0.9);
-        switch (rnd.nextInt(4)) {
-          case 0: // пультик с глазами
-            c.drawRRect(
-                RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 22, height: 48), const Radius.circular(11)),
-                line);
-            c.drawCircle(const Offset(-4.5, -8), 3.5, fill);
-            c.drawCircle(const Offset(5, -8), 3.5, fill);
-            c.drawArc(Rect.fromCenter(center: const Offset(0, 2), width: 12, height: 9), 0.2, math.pi - 0.4, false, line);
-          case 1: // облачко
-            c.drawCircle(const Offset(-8, 3), 8, fill);
-            c.drawCircle(const Offset(4, -3), 10, fill);
-            c.drawCircle(const Offset(14, 4), 7, fill);
-          case 2: // ИК-волны
-            c.drawArc(Rect.fromCircle(center: Offset.zero, radius: 8), -2.4, 1.6, false, line);
-            c.drawArc(Rect.fromCircle(center: Offset.zero, radius: 16), -2.4, 1.6, false, line);
-          default: // искорка
-            c.drawLine(const Offset(-7, 0), const Offset(7, 0), line);
-            c.drawLine(const Offset(0, -7), const Offset(0, 7), line);
-        }
-        c.restore();
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _IconWallPainter old) => old.dark != dark;
 }
 
 /// Обои хакера: чёрный экран с зелёными столбиками символов.
@@ -1335,3 +1287,45 @@ Widget funGrid(List<Widget> tiles) => GridView.count(
       childAspectRatio: 1.0,
       children: [for (var i = 0; i < tiles.length; i++) Appear(index: i, child: tiles[i])],
     );
+
+
+// ---------------- Настоящие картинки устройств ----------------
+
+/// 3D-рендер устройства (проектор, ультракороткофокусный проектор, телевизор) или null.
+String? deviceRender(Device d) {
+  if (d.type == DeviceType.phone || d.type == DeviceType.bt) return null;
+  if (d.isProjector) {
+    final b = '${d.extra['brand'] ?? ''} ${d.name}'.toLowerCase();
+    if (d.type == DeviceType.epson || b.contains('epson')) return 'assets/renders/ust.png';
+    return 'assets/renders/projector.png';
+  }
+  return 'assets/renders/tv.png';
+}
+
+/// Картинка устройства: парит, вспыхивает при отправке сигнала и плавно
+/// «перелетает» между экранами (Hero).
+class DeviceStage extends StatelessWidget {
+  const DeviceStage({super.key, required this.device, this.height = 150, this.hero = true, this.float = true});
+  final Device device;
+  final double height;
+  final bool hero;
+  final bool float;
+
+  @override
+  Widget build(BuildContext context) {
+    final img = deviceRender(device);
+    Widget w = img == null
+        ? Center(child: DeviceIcon(device: device, size: height * 0.6, color: Pal.muted))
+        : Image.asset(img, height: height, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
+    if (float) w = Floating(child: w);
+    w = SignalGlow(child: SizedBox(height: height, child: Center(child: w)));
+    if (hero) {
+      w = Hero(
+        tag: 'dev-${device.id}',
+        flightShuttleBuilder: (_, a, __, ___, ____) => img == null ? const SizedBox() : Image.asset(img, fit: BoxFit.contain),
+        child: w,
+      );
+    }
+    return w;
+  }
+}

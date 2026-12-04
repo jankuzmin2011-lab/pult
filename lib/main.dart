@@ -10,6 +10,11 @@ import 'ui/secret_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Storage.instance.init();
+  if (Storage.instance.design < 13) {
+    // Новый «Премиум»-дизайн: один раз включаем его (другой стиль можно выбрать в «Ещё»).
+    Storage.instance.style = 0;
+    Storage.instance.design = 13;
+  }
   ThemeCtl.apply();
   runApp(const MyApp());
 }

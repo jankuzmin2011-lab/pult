@@ -1,5 +1,5 @@
 // Анимации, которые делают приложение «живым»:
-// заставка, талисман, появление плиток, волна ИК-сигнала, конфетти, мигающий курсор.
+// заставка, парящие устройства, появление плиток, волна ИК-сигнала, конфетти, мигающий курсор.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -69,91 +69,109 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
   }
 }
 
-// ---------------- Талисман ----------------
+// ---------------- Парящее устройство ----------------
 
-/// Талисман в шапке: тихонько покачивается, при нажатии подпрыгивает и пускает облачко.
-class MascotButton extends StatefulWidget {
-  const MascotButton({super.key, required this.onTap, this.size = 44});
-  final VoidCallback onTap;
-  final double size;
+/// Устройство медленно «парит» — как в витрине дорогого магазина.
+class Floating extends StatefulWidget {
+  const Floating({super.key, required this.child, this.amplitude = 5, this.seconds = 4});
+  final Widget child;
+  final double amplitude;
+  final double seconds;
 
   @override
-  State<MascotButton> createState() => _MascotButtonState();
+  State<Floating> createState() => _FloatingState();
 }
 
-class _MascotButtonState extends State<MascotButton> with TickerProviderStateMixin {
-  late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
-  late final AnimationController _jump = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+class _FloatingState extends State<Floating> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: Duration(milliseconds: (widget.seconds * 1000).round()));
 
   @override
   void initState() {
     super.initState();
-    if (!_calm) _idle.repeat();
+    if (!_calm) _c.repeat();
   }
 
   @override
   void dispose() {
-    _idle.dispose();
-    _jump.dispose();
+    _c.dispose();
     super.dispose();
-  }
-
-  void _tap() {
-    widget.onTap();
-    _jump.forward(from: 0);
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _tap,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_idle, _jump]),
-        builder: (context, _) {
-          final t = _idle.value * 2 * math.pi;
-          final j = _jump.value;
-          final hop = math.sin(j * math.pi) * -14; // прыжок
-          final spin = math.sin(j * math.pi * 2) * 0.35;
-          final squash = j > 0 && j < 0.15 ? 1 - j * 0.8 : 1.0;
-          return SizedBox(
-            width: widget.size + 24,
-            height: widget.size,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // облачко
-                if (j > 0 && j < 1)
-                  Positioned(
-                    left: -6 - j * 22,
-                    bottom: -4 + j * 6,
-                    child: Opacity(
-                      opacity: (1 - j).clamp(0.0, 1.0).toDouble(),
-                      child: Transform.scale(scale: 0.6 + j * 0.9, child: const Text('💨', style: TextStyle(fontSize: 18))),
+    if (_calm) return widget.child;
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) {
+        final a = _c.value * 2 * math.pi;
+        return Transform.translate(
+          offset: Offset(0, math.sin(a) * widget.amplitude),
+          child: Transform.rotate(angle: math.sin(a + 1.2) * 0.006, child: child),
+        );
+      },
+    );
+  }
+}
+
+/// Мягкая вспышка света у устройства, когда уходит ИК-сигнал.
+class SignalGlow extends StatefulWidget {
+  const SignalGlow({super.key, required this.child, this.color = const Color(0xFF6FB8FF)});
+  final Widget child;
+  final Color color;
+
+  @override
+  State<SignalGlow> createState() => _SignalGlowState();
+}
+
+class _SignalGlowState extends State<SignalGlow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+
+  void _on() {
+    if (!_calm && mounted) _c.forward(from: 0);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    IrPulse.tick.addListener(_on);
+  }
+
+  @override
+  void dispose() {
+    IrPulse.tick.removeListener(_on);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, _) {
+                final t = _c.value;
+                if (t == 0 || t == 1) return const SizedBox();
+                final a = (math.sin(t * math.pi) * 150).round();
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      radius: 0.45 + t * 0.35,
+                      colors: [widget.color.withAlpha(a), widget.color.withAlpha(0)],
                     ),
                   ),
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  child: Transform.translate(
-                    offset: Offset(0, hop + math.sin(t) * 1.6),
-                    child: Transform.rotate(
-                      angle: spin + math.sin(t) * 0.05,
-                      child: Transform.scale(
-                        scaleY: squash,
-                        scaleX: 2 - squash,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(widget.size * 0.3),
-                          child: Image.asset('assets/mascot.png', width: widget.size, height: widget.size),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+                );
+              },
             ),
-          );
-        },
-      ),
+          ),
+        ),
+        widget.child,
+      ],
     );
   }
 }
@@ -230,44 +248,31 @@ class _WavePainter extends CustomPainter {
   bool shouldRepaint(covariant _WavePainter old) => old.t != t;
 }
 
-// ---------------- Конфетти ----------------
+// ---------------- «Готово» ----------------
 
 class Confetti {
-  /// Праздничный взрыв конфетти поверх экрана (например, когда всё получилось).
+  /// Спокойная галочка «Готово» по центру экрана (как при оплате в банке).
   static void burst(BuildContext context) {
     if (_calm) return;
     final overlay = Overlay.maybeOf(context);
     if (overlay == null) return;
     late OverlayEntry e;
-    e = OverlayEntry(builder: (_) => _ConfettiLayer(onDone: () => e.remove()));
+    e = OverlayEntry(builder: (_) => _DoneLayer(onDone: () => e.remove()));
     overlay.insert(e);
   }
 }
 
-class _ConfettiLayer extends StatefulWidget {
-  const _ConfettiLayer({required this.onDone});
+class _DoneLayer extends StatefulWidget {
+  const _DoneLayer({required this.onDone});
   final VoidCallback onDone;
 
   @override
-  State<_ConfettiLayer> createState() => _ConfettiLayerState();
+  State<_DoneLayer> createState() => _DoneLayerState();
 }
 
-class _ConfettiLayerState extends State<_ConfettiLayer> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))
+class _DoneLayerState extends State<_DoneLayer> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))
     ..forward().whenComplete(widget.onDone);
-  final List<_Bit> _bits = [];
-
-  @override
-  void initState() {
-    super.initState();
-    final r = math.Random();
-    final colors = [Pal.accentLight, Pal.brand, ...Pal.tiles.take(6)];
-    for (var i = 0; i < 70; i++) {
-      final a = -math.pi / 2 + (r.nextDouble() - 0.5) * 2.2;
-      final v = 500 + r.nextDouble() * 700;
-      _bits.add(_Bit(math.cos(a) * v, math.sin(a) * v, colors[r.nextInt(colors.length)], r.nextDouble() * 6, 5 + r.nextDouble() * 6));
-    }
-  }
 
   @override
   void dispose() {
@@ -280,46 +285,59 @@ class _ConfettiLayerState extends State<_ConfettiLayer> with SingleTickerProvide
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,
-        builder: (context, _) => CustomPaint(size: Size.infinite, painter: _ConfettiPainter(_bits, _c.value)),
+        builder: (context, _) {
+          final t = _c.value;
+          final inT = Curves.easeOutBack.transform((t / 0.3).clamp(0.0, 1.0).toDouble());
+          final draw = Curves.easeOutCubic.transform(((t - 0.12) / 0.3).clamp(0.0, 1.0).toDouble());
+          final out = ((t - 0.75) / 0.25).clamp(0.0, 1.0).toDouble();
+          return Center(
+            child: Opacity(
+              opacity: (1 - out) * (t / 0.12).clamp(0.0, 1.0).toDouble(),
+              child: Transform.scale(
+                scale: 0.7 + 0.3 * inT - out * 0.05,
+                child: Container(
+                  width: 112,
+                  height: 112,
+                  decoration: BoxDecoration(
+                    color: Pal.dark ? const Color(0xE6202125) : const Color(0xF2FFFFFF),
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 30, offset: Offset(0, 10))],
+                  ),
+                  child: CustomPaint(painter: _CheckPainter(draw, Pal.text)),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-class _Bit {
-  _Bit(this.vx, this.vy, this.color, this.spin, this.size);
-  final double vx;
-  final double vy;
-  final Color color;
-  final double spin;
-  final double size;
-}
-
-class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter(this.bits, this.t);
-  final List<_Bit> bits;
+class _CheckPainter extends CustomPainter {
+  _CheckPainter(this.t, this.color);
   final double t;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = t * 1.8; // секунды
-    final origin = Offset(size.width / 2, size.height * 0.72);
-    for (final b in bits) {
-      final x = origin.dx + b.vx * s * 0.6;
-      final y = origin.dy + b.vy * s * 0.6 + 900 * s * s * 0.5;
-      canvas.save();
-      canvas.translate(x, y);
-      canvas.rotate(b.spin * s * 3);
-      canvas.drawRect(
-        Rect.fromCenter(center: Offset.zero, width: b.size, height: b.size * 0.55),
-        Paint()..color = b.color.withAlpha(((1 - t) * 255).round().clamp(0, 255).toInt()),
-      );
-      canvas.restore();
-    }
+    final c = size.center(Offset.zero);
+    final circle = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFF30D158);
+    canvas.drawArc(Rect.fromCircle(center: c, radius: 32), -math.pi / 2, 2 * math.pi * t, false, circle);
+    final path = Path()
+      ..moveTo(c.dx - 14, c.dy + 1)
+      ..lineTo(c.dx - 4, c.dy + 11)
+      ..lineTo(c.dx + 15, c.dy - 10);
+    final m = path.computeMetrics().first;
+    canvas.drawPath(m.extractPath(0, m.length * t), circle..strokeWidth = 4.5);
   }
 
   @override
-  bool shouldRepaint(covariant _ConfettiPainter old) => old.t != t;
+  bool shouldRepaint(covariant _CheckPainter old) => old.t != t;
 }
 
 // ---------------- Мигающий курсор ----------------
@@ -369,10 +387,11 @@ class IntroSplash extends StatefulWidget {
   State<IntroSplash> createState() => _IntroSplashState();
 }
 
+/// Заставка: проектор в темноте включается и «показывает» название на экране.
 class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStateMixin {
   /// Показываем один раз за запуск (не при смене темы).
   static bool _shown = false;
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2100));
   bool _done = false;
 
   @override
@@ -382,10 +401,6 @@ class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStat
       _done = true;
     } else {
       _shown = true;
-    }
-    if (_done) {
-      _done = true;
-    } else {
       _c.forward().whenComplete(() {
         if (mounted) setState(() => _done = true);
       });
@@ -398,6 +413,8 @@ class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStat
     super.dispose();
   }
 
+  static double _seg(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0).toDouble();
+
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -408,33 +425,53 @@ class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStat
             animation: _c,
             builder: (context, _) {
               final t = _c.value;
-              final pop = Curves.elasticOut.transform((t / 0.55).clamp(0.0, 1.0).toDouble());
-              final fade = t < 0.72 ? 1.0 : (1 - (t - 0.72) / 0.28).clamp(0.0, 1.0).toDouble();
+              final appear = Curves.easeOutCubic.transform(_seg(t, 0.0, 0.3));
+              final beam = Curves.easeOutQuart.transform(_seg(t, 0.28, 0.55));
+              final text = Curves.easeOut.transform(_seg(t, 0.45, 0.68));
+              final out = Curves.easeIn.transform(_seg(t, 0.84, 1.0));
+              final size = MediaQuery.of(context).size;
+              final w = math.min(size.width * 0.62, 300.0);
               return IgnorePointer(
                 child: Opacity(
-                  opacity: fade,
+                  opacity: 1 - out,
                   child: Container(
-                    color: Pal.bg,
-                    alignment: Alignment.center,
+                    color: const Color(0xFF050506),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        CustomPaint(size: const Size(320, 320), painter: _RingPainter(t, Pal.accentLight)),
-                        Transform.scale(
-                          scale: 0.2 + 0.8 * pop,
-                          child: Transform.rotate(
-                            angle: (1 - pop) * -0.6,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(36),
-                              child: Image.asset('assets/mascot.png', width: 132, height: 132),
+                        // луч и «экран» на стене
+                        Positioned.fill(
+                          child: CustomPaint(painter: _BeamPainter(beam, w)),
+                        ),
+                        // название на экране
+                        Positioned(
+                          top: size.height * 0.5 - w * 0.92 - 26,
+                          child: Opacity(
+                            opacity: text,
+                            child: Transform.scale(
+                              scale: 0.96 + 0.04 * text,
+                              child: Text(
+                                'Пульт',
+                                style: TextStyle(
+                                  fontFamily: Pal.mono ? 'monospace' : 'InterDisplay',
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -1.2 + 6 * (1 - text),
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
                           ),
                         ),
+                        // сам проектор
                         Positioned(
-                          bottom: MediaQuery.of(context).size.height * 0.2,
+                          top: size.height * 0.5 + 10 - 24 * (1 - appear),
                           child: Opacity(
-                            opacity: ((t - 0.25) / 0.3).clamp(0.0, 1.0).toDouble(),
-                            child: Text(Pal.mono ? '> пульт_' : 'Пульт', style: T.title.copyWith(fontSize: 28)),
+                            opacity: appear,
+                            child: Transform.scale(
+                              scale: (0.92 + 0.08 * appear) * (1 + out * 0.15),
+                              child: Image.asset('assets/renders/ust.png', width: w),
+                            ),
                           ),
                         ),
                       ],
@@ -449,28 +486,61 @@ class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStat
   }
 }
 
-class _RingPainter extends CustomPainter {
-  _RingPainter(this.t, this.color);
+/// Луч от проектора вверх и светящийся экран.
+class _BeamPainter extends CustomPainter {
+  _BeamPainter(this.t, this.w);
   final double t;
-  final Color color;
+  final double w;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    for (var i = 0; i < 3; i++) {
-      final p = ((t - 0.15 - i * 0.12) / 0.6).clamp(0.0, 1.0).toDouble();
-      if (p <= 0) continue;
-      canvas.drawCircle(
-        c,
-        70 + p * 90,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..color = color.withAlpha(((1 - p) * 180).round()),
-      );
-    }
+    if (t <= 0) return;
+    final cx = size.width / 2;
+    final top = size.height * 0.5 - w * 1.2; // верх «экрана»
+    final screenH = w * 0.56;
+    final from = size.height * 0.5 + w * 0.12; // окно проектора
+    final halfTop = w * 0.62 * t;
+    final halfBot = w * 0.18;
+    final beam = Path()
+      ..moveTo(cx - halfBot, from)
+      ..lineTo(cx + halfBot, from)
+      ..lineTo(cx + halfTop, top + screenH)
+      ..lineTo(cx - halfTop, top + screenH)
+      ..close();
+    canvas.drawPath(
+      beam,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Color.fromRGBO(170, 205, 255, 0.28 * t), Color.fromRGBO(170, 205, 255, 0.05 * t)],
+        ).createShader(Rect.fromLTRB(0, top, size.width, from)),
+    );
+    final screen = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(cx, top + screenH / 2), width: w * 1.24 * t, height: screenH * (0.3 + 0.7 * t)),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(
+      screen.inflate(18),
+      Paint()
+        ..color = Color.fromRGBO(120, 170, 255, 0.18 * t)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28),
+    );
+    canvas.drawRRect(
+      screen,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.fromRGBO(40, 60, 140, t),
+            Color.fromRGBO(95, 40, 150, t),
+            Color.fromRGBO(220, 90, 60, t),
+          ],
+        ).createShader(screen.outerRect),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _RingPainter old) => old.t != t;
+  bool shouldRepaint(covariant _BeamPainter old) => old.t != t || old.w != w;
 }
