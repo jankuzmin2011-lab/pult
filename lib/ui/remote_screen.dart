@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // Экран пульта: вкладки «Пульт» и «Приколы».
 import 'package:flutter/material.dart';
 
@@ -6,6 +8,7 @@ import '../drivers/ir_driver.dart';
 import '../drivers/phone_driver.dart';
 import '../fun/fun.dart';
 import '../models.dart';
+import '../util/hw_keys.dart';
 import 'drivers_factory.dart';
 import 'fun_panel.dart';
 import 'ir_calibrate.dart';
@@ -42,6 +45,57 @@ class _RemoteScreenState extends State<RemoteScreen> {
     _driver.status.addListener(_onStatus);
     _prev = _driver.st;
     if (_driver.st != ConnState.connected) _driver.connect();
+    if (Storage.instance.volumeKeys && _driver is! PhoneDriver) HwKeys.volume(_onVolumeKey);
+  }
+
+  // ---- кнопки громкости телефона ----
+  final ValueNotifier<int> _hud = ValueNotifier<int>(0);
+  Timer? _hudT;
+  bool _volBusy = false;
+
+  void _showHud(int v) {
+    _hud.value = v;
+    _hudT?.cancel();
+    _hudT = Timer(const Duration(milliseconds: 1100), () => _hud.value = 0);
+  }
+
+  // ---- «Встряхни» ----
+  bool _shake = false;
+  bool _shakeHidden = false;
+
+  void _toggleShake() {
+    setState(() => _shake = !_shake);
+    HwKeys.shake(_shake ? _onShake : null);
+    Haptics.medium();
+    if (_shake) {
+      snack(context, widget.device.isProjector ? 'Встряхните телефон — экран погаснет' : 'Встряхните телефон — звук выключится');
+    }
+  }
+
+  Future<void> _onShake() async {
+    Haptics.medium();
+    final drv = _driver;
+    final canHide = drv.supported.contains(RKey.picMuteOn) || drv.supported.contains(RKey.blank);
+    if (widget.device.isProjector && canHide) {
+      _shakeHidden = !_shakeHidden;
+      _showHud(_shakeHidden ? 2 : 3);
+      await _press(_shakeHidden ? RKey.picMuteOn : RKey.picMuteOff);
+    } else {
+      _showHud(4);
+      await _press(RKey.mute);
+    }
+  }
+
+  Future<void> _onVolumeKey(int dir) async {
+    _showHud(dir);
+    Haptics.select();
+    if (_volBusy) return; // удержание кнопки: не копим очередь
+    _volBusy = true;
+    try {
+      await _press(dir > 0 ? RKey.volUp : RKey.volDown);
+    } finally {
+      _volBusy = false;
+    }
   }
 
   void _onStatus() {
@@ -61,6 +115,10 @@ class _RemoteScreenState extends State<RemoteScreen> {
 
   @override
   void dispose() {
+    HwKeys.volume(null);
+    if (_shake) HwKeys.shake(null);
+    _hudT?.cancel();
+    _hud.dispose();
     _driver.status.removeListener(_onStatus);
     _runner.dispose();
     DriverPool.release(widget.device);
@@ -191,6 +249,15 @@ class _RemoteScreenState extends State<RemoteScreen> {
             ),
           ),
           const SizedBox(width: 12),
+          if (_driver is! PhoneDriver) ...[
+            GlassIconButton(
+              icon: Icons.vibration_rounded,
+              size: 44,
+              tint: _shake ? Pal.accentLight : null,
+              onTap: _toggleShake,
+            ),
+            const SizedBox(width: 10),
+          ],
           GlassIconButton(icon: Icons.refresh_rounded, size: 44, onTap: _reconnect),
         ],
       ),
@@ -263,7 +330,9 @@ class _RemoteScreenState extends State<RemoteScreen> {
           builder: (context, s, _) => _statusArea(s),
         );
     return Scaffold(
-      body: AppBackground(
+      body: Stack(
+        children: [
+          AppBackground(
         tint: Color.lerp(deviceTint(d), Colors.black, 0.35),
         child: SafeArea(
           bottom: false,
@@ -281,7 +350,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: GlassLayer(
                     child: GlassSegmented(
-                      labels: const ['Пульт', 'Приколы', 'Тачпад'],
+                      labels: const ['Пульт', 'Приколы', 'Тачпад', 'Звук'],
                       index: _tab,
                       onChanged: (i) => setState(() => _tab = i),
                     ),
@@ -318,6 +387,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
                             padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
                             children: [TouchPad(driver: drv, press: _press)],
                           ),
+                          ListView(
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                            children: [VolumeKnob(driver: drv, send: _press)],
+                          ),
                         ],
                       ),
               ),
@@ -325,6 +399,74 @@ class _RemoteScreenState extends State<RemoteScreen> {
           ),
         ),
       ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 6,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(child: Center(child: _VolumeHud(hud: _hud))),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Плашка «Громкость +/−», когда жмёте боковые кнопки телефона.
+class _VolumeHud extends StatelessWidget {
+  const _VolumeHud({required this.hud});
+  final ValueNotifier<int> hud;
+
+  static IconData _icon(int v) => switch (v) {
+        1 => Icons.volume_up_rounded,
+        -1 => Icons.volume_down_rounded,
+        2 => Icons.visibility_off_rounded,
+        3 => Icons.visibility_rounded,
+        4 => Icons.volume_off_rounded,
+        _ => Icons.circle,
+      };
+
+  static String _text(int v) => switch (v) {
+        1 => 'Громче',
+        -1 => 'Тише',
+        2 => 'Экран скрыт',
+        3 => 'Экран вернулся',
+        4 => 'Звук',
+        _ => '',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: hud,
+      builder: (context, v, _) {
+        final on = v != 0;
+        return AnimatedSlide(
+          offset: on ? Offset.zero : const Offset(0, -1.4),
+          duration: const Duration(milliseconds: 320),
+          curve: on ? Curves.easeOutBack : Curves.easeInCubic,
+          child: AnimatedOpacity(
+            opacity: on ? 1 : 0,
+            duration: const Duration(milliseconds: 220),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Pal.dark ? const Color(0xF0222327) : const Color(0xF7FFFFFF),
+                borderRadius: BorderRadius.circular(Pal.r(24)),
+                border: Border.all(color: Pal.line, width: 0.7),
+                boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 20, offset: Offset(0, 8))],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(_icon(v), color: Pal.accentLight, size: 20),
+                  const SizedBox(width: 8),
+                  Text(_text(v), maxLines: 1, style: T.body.copyWith(fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

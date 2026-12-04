@@ -174,6 +174,14 @@ class Storage {
   int get motion => _prefs.getInt('motion') ?? 0;
   set motion(int v) => _prefs.setInt('motion', v);
 
+  /// «Дальний луч»: ИК-сигнал повторяется (дальше и надёжнее).
+  bool get irBoost => _prefs.getBool('irBoost') ?? true;
+  set irBoost(bool v) => _prefs.setBool('irBoost', v);
+
+  /// Громкость техники боковыми кнопками телефона (пока открыт пульт).
+  bool get volumeKeys => _prefs.getBool('volKeys') ?? true;
+  set volumeKeys(bool v) => _prefs.setBool('volKeys', v);
+
   /// Версия оформления: при большом обновлении дизайна один раз включаем новый стиль.
   int get design => _prefs.getInt('design') ?? 0;
   set design(int v) => _prefs.setInt('design', v);

@@ -286,8 +286,8 @@ class IrDriver extends RemoteDriver {
     setState(ConnState.connected, 'Направь телефон верхним краем на технику 📡');
   }
 
-  Future<bool> _fire(IrButton b) async {
-    final ok = await IrBlaster.send(b.signal);
+  Future<bool> _fire(IrButton b, {bool strong = false}) async {
+    final ok = await IrBlaster.send(b.signal, strong: strong);
     if (!ok) fail('Не получилось отправить сигнал. ИК-передатчик занят или выключен.');
     return ok;
   }
@@ -315,11 +315,12 @@ class IrDriver extends RemoteDriver {
       final fp = _foundPower;
       final all = isPower && fp != null ? [fp] : _all(names, useLock: !isPower);
       if (all.isEmpty) return;
+      final strong = isPower && all.length <= 4;
       if (key == RKey.powerOff) {
         // выключение: два нажатия (проектор переспрашивает)
         for (var n = 0; n < 2; n++) {
           for (final b in all) {
-            if (!await _fire(b)) return;
+            if (!await _fire(b, strong: strong)) return;
             await Future<void>.delayed(const Duration(milliseconds: 150));
           }
           if (n == 0) await Future<void>.delayed(const Duration(milliseconds: 1200));
@@ -327,7 +328,7 @@ class IrDriver extends RemoteDriver {
         return;
       }
       for (final b in all) {
-        if (!await _fire(b)) return;
+        if (!await _fire(b, strong: strong)) return;
         await Future<void>.delayed(const Duration(milliseconds: 70));
       }
       return;
@@ -347,7 +348,7 @@ class IrDriver extends RemoteDriver {
       if (codes.isEmpty && _keys[key] != null) codes.add(_keys[key]!);
       for (var i = 0; i < codes.length; i++) {
         if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 220));
-        if (!await _fire(codes[i])) return;
+        if (!await _fire(codes[i], strong: codes.length <= 4)) return;
       }
       return;
     }
@@ -369,9 +370,9 @@ class IrDriver extends RemoteDriver {
           {
             // Проекторы выключаются двумя нажатиями (второе — подтверждение)
             final p = _keys[RKey.power];
-            if (p != null && await _fire(p)) {
+            if (p != null && await _fire(p, strong: true)) {
               await Future<void>.delayed(const Duration(milliseconds: 1500));
-              await _fire(p);
+              await _fire(p, strong: true);
             }
             return;
           }
@@ -380,7 +381,7 @@ class IrDriver extends RemoteDriver {
       }
     }
     if (b == null) return;
-    await _fire(b);
+    await _fire(b, strong: key == RKey.power || key == RKey.powerOn);
   }
 
   @override

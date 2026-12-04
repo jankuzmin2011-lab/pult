@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ir/ir.dart';
 import 'models.dart';
 import 'ui/category_pages.dart';
 import 'ui/home_pages.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
     Storage.instance.style = 0;
     Storage.instance.design = 13;
   }
+  IrBlaster.boost = Storage.instance.irBoost;
   ThemeCtl.apply();
   runApp(const MyApp());
 }

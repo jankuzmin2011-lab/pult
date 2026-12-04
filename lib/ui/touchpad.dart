@@ -296,3 +296,227 @@ class _PadPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PadPainter old) => true;
 }
+
+// ---------------- Крутилка громкости ----------------
+
+/// Большой «алюминиевый» регулятор: крутите пальцем по кругу — громкость меняется
+/// по щелчкам (с вибрацией), в центре — «Без звука».
+class VolumeKnob extends StatefulWidget {
+  const VolumeKnob({super.key, required this.driver, required this.send});
+  final RemoteDriver driver;
+  final Future<void> Function(RKey k) send;
+
+  @override
+  State<VolumeKnob> createState() => _VolumeKnobState();
+}
+
+class _VolumeKnobState extends State<VolumeKnob> {
+  static const double _step = math.pi / 8; // щелчок каждые 22,5°
+  double _angle = 0;
+  double _acc = 0;
+  double? _last;
+  int _steps = 0;
+  int _pending = 0;
+  bool _pumping = false;
+  bool _touched = false;
+
+  bool _has(RKey k) => widget.driver.supported.contains(k);
+
+  Future<void> _pump() async {
+    if (_pumping) return;
+    _pumping = true;
+    try {
+      while (_pending != 0 && mounted) {
+        final up = _pending > 0;
+        _pending += up ? -1 : 1;
+        await widget.send(up ? RKey.volUp : RKey.volDown);
+      }
+    } finally {
+      _pumping = false;
+    }
+  }
+
+  void _click(int dir) {
+    Haptics.select();
+    _steps += dir;
+    // не копим больше 6 щелчков — иначе громкость «догоняет» слишком долго
+    _pending = (_pending + dir).clamp(-6, 6).toInt();
+    _pump();
+  }
+
+  double _angleOf(Offset p, Size s) => math.atan2(p.dy - s.height / 2, p.dx - s.width / 2);
+
+  @override
+  Widget build(BuildContext context) {
+    final canVol = _has(RKey.volUp) || _has(RKey.volDown);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final side = math.min(c.maxWidth, 320.0);
+        final size = Size(side, side);
+        return Column(
+          children: [
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 40,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                transitionBuilder: (w, a) => FadeTransition(
+                  opacity: a,
+                  child: ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(a), child: w),
+                ),
+                child: Text(
+                  _touched ? (_steps > 0 ? '+$_steps' : '$_steps') : (canVol ? 'Громкость' : 'Нет кнопок громкости'),
+                  key: ValueKey('$_touched$_steps'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _touched ? T.large.copyWith(fontSize: 32) : T.headline,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: side,
+              height: side,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanStart: canVol
+                    ? (d) {
+                        _last = _angleOf(d.localPosition, size);
+                        if (!_touched) setState(() => _touched = true);
+                      }
+                    : null,
+                onPanUpdate: canVol
+                    ? (d) {
+                        final a = _angleOf(d.localPosition, size);
+                        var delta = a - (_last ?? a);
+                        if (delta > math.pi) delta -= 2 * math.pi;
+                        if (delta < -math.pi) delta += 2 * math.pi;
+                        _last = a;
+                        setState(() => _angle += delta);
+                        _acc += delta;
+                        while (_acc.abs() >= _step) {
+                          final dir = _acc > 0 ? 1 : -1;
+                          _acc -= _step * dir;
+                          _click(dir);
+                        }
+                      }
+                    : null,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(size: size, painter: _TicksPainter(_angle, Pal.accentLight, Pal.text)),
+                    // сам регулятор — «шлифованный алюминий», блики крутятся вместе с ним
+                    Transform.rotate(
+                      angle: _angle,
+                      child: Container(
+                        width: side * 0.72,
+                        height: side * 0.72,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: SweepGradient(
+                            colors: Pal.dark
+                                ? const [
+                                    Color(0xFF2A2B30),
+                                    Color(0xFF4A4B52),
+                                    Color(0xFF232428),
+                                    Color(0xFF3C3D43),
+                                    Color(0xFF26272B),
+                                    Color(0xFF494A50),
+                                    Color(0xFF2A2B30),
+                                  ]
+                                : const [
+                                    Color(0xFFE9E9EE),
+                                    Color(0xFFFFFFFF),
+                                    Color(0xFFD9D9E0),
+                                    Color(0xFFF7F7FA),
+                                    Color(0xFFDCDCE2),
+                                    Color(0xFFFFFFFF),
+                                    Color(0xFFE9E9EE),
+                                  ],
+                          ),
+                          boxShadow: [
+                            BoxShadow(color: Colors.black.withAlpha(Pal.dark ? 140 : 40), blurRadius: 30, offset: const Offset(0, 14)),
+                            BoxShadow(color: Colors.white.withAlpha(Pal.dark ? 10 : 160), blurRadius: 2, offset: const Offset(0, -1)),
+                          ],
+                          border: Border.all(color: Pal.line, width: 1),
+                        ),
+                        child: Align(
+                          alignment: const Alignment(0, -0.8),
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: Pal.accentLight,
+                              shape: BoxShape.circle,
+                              boxShadow: [BoxShadow(color: Pal.accentLight.withAlpha(160), blurRadius: 10)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_has(RKey.mute))
+                      Pressable(
+                        onTap: () => widget.send(RKey.mute),
+                        scale: 0.9,
+                        child: Container(
+                          width: side * 0.26,
+                          height: side * 0.26,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Pal.surface,
+                            border: Border.all(color: Pal.line, width: 0.8),
+                          ),
+                          child: Icon(Icons.volume_off_rounded, color: Pal.text, size: side * 0.1),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                if (_has(RKey.volDown))
+                  Expanded(child: Center(child: KeyBtn(icon: Icons.remove_rounded, label: 'Тише', onTap: () => _click(-1)))),
+                if (_has(RKey.volUp))
+                  Expanded(child: Center(child: KeyBtn(icon: Icons.add_rounded, label: 'Громче', onTap: () => _click(1)))),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TicksPainter extends CustomPainter {
+  _TicksPainter(this.angle, this.accent, this.ink);
+  final double angle;
+  final Color accent;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2;
+    const n = 48;
+    final pointer = angle - math.pi / 2;
+    for (var i = 0; i < n; i++) {
+      final a = i / n * 2 * math.pi - math.pi / 2;
+      var d = (a - pointer) % (2 * math.pi);
+      if (d > math.pi) d -= 2 * math.pi;
+      final near = math.max(0.0, 1 - d.abs() / 0.5); // подсветка рядом с указателем
+      final long = i % 4 == 0;
+      final p1 = c + Offset(math.cos(a), math.sin(a)) * (r - 4);
+      final p2 = c + Offset(math.cos(a), math.sin(a)) * (r - (long ? 18 : 12));
+      final paint = Paint()
+        ..strokeWidth = long ? 2.4 : 1.6
+        ..strokeCap = StrokeCap.round
+        ..color = Color.lerp(ink.withAlpha(50), accent, near)!;
+      canvas.drawLine(p1, p2, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TicksPainter old) => old.angle != angle || old.accent != accent;
+}

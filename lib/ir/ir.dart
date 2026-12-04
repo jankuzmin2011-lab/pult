@@ -1,5 +1,6 @@
 // ИК-передатчик телефона (как у обычного пульта) и база кодов пультов.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -23,30 +24,70 @@ class IrBlaster {
     return _has!;
   }
 
-  static Future<bool> send(Map<String, dynamic> signal) async {
+  /// «Дальний луч»: сигнал повторяется, как у настоящего пульта при удержании кнопки.
+  /// Мощность светодиода телефона не изменить, но повторы сильно повышают шанс,
+  /// что далёкий или «сонный» приёмник поймает команду.
+  static bool boost = true;
+
+  /// Не больше ~1,9 с на одну отправку (больше Android не разрешает).
+  static const int _maxUs = 1900000;
+
+  static int _sum(List<int> l) => l.fold<int>(0, (s, v) => s + v);
+
+  /// strong — для важных кнопок (питание): повторов больше.
+  static Future<bool> send(Map<String, dynamic> signal, {bool strong = false}) async {
     final p = encodeIr(signal);
     if (p == null) return false;
-    // Приёмник проектора после тишины часто «просыпается» и пропускает первый сигнал.
-    // Поэтому сначала короткий пустой импульс (его проектор игнорирует), потом сам код,
-    // а для NEC — ещё «удержание кнопки», как у настоящего пульта.
     final proto = signal['p'];
-    final isNec = proto == 'NEC' || proto == 'NECext' || (p.pattern.isNotEmpty && p.pattern.first > 8000 && p.pattern.first < 10000);
     var body = List<int>.of(p.pattern);
     if (body.length.isEven) body = body.sublist(0, body.length - 1); // заканчиваем импульсом
-    // Samsung: настоящий пульт шлёт кадр минимум дважды — некоторые телевизоры
-    // принимают кнопку только со второго кадра.
+    if (body.isEmpty) return false;
+    final frameLen = _sum(body);
+    final isNec = proto == 'NEC' || proto == 'NECext' || (proto == null && body.first > 8000 && body.first < 10000);
     final isSamsung = proto == 'Samsung32' ||
-        (proto == null && p.pattern.length > 2 && (p.pattern[0] - 4500).abs() < 600 && (p.pattern[1] - 4500).abs() < 600);
-    final frameLen = body.fold<int>(0, (s, v) => s + v);
-    final pattern = <int>[
-      9000, 2250, 560, 45000, // «разбудить» приёмник
-      ...body,
-      if (isNec) ...[40000, 9000, 2250, 560],
-      if (isSamsung) ...[frameLen < 100000 ? 108000 - frameLen : 10000, ...body],
-    ];
+        (proto == null && body.length > 2 && (body[0] - 4500).abs() < 600 && (body[1] - 4500).abs() < 600);
+    final isRc = proto == 'RC5' || proto == 'RC5X' || proto == 'RC6';
+    final isSony = proto == 'SIRC' || proto == 'SIRC15' || proto == 'SIRC20'; // уже 3 кадра внутри
+
+    // Приёмник после тишины часто «просыпается» и пропускает первый сигнал —
+    // сначала короткий пустой импульс (его техника игнорирует), потом сам код.
+    final pattern = <int>[9000, 2250, 560, 45000, ...body];
+
+    if (isNec) {
+      // NEC: дальше только «повтор» (кнопка удерживается) — повторное нажатие не засчитается.
+      final reps = boost ? (strong ? 5 : 2) : 1;
+      for (var i = 0; i < reps; i++) {
+        pattern.addAll([i == 0 ? math.max(108000 - frameLen, 20000) : 96190, 9000, 2250, 560]);
+      }
+    } else {
+      // Остальные: тот же кадр ещё раз через короткую паузу (тоже читается как удержание).
+      final int copies;
+      final int period;
+      if (isSamsung) {
+        copies = boost ? (strong ? 3 : 1) : 1;
+        period = 108000;
+      } else if (isRc) {
+        copies = boost ? (strong ? 3 : 1) : 0;
+        period = 114000;
+      } else if (isSony) {
+        copies = boost ? (strong ? 1 : 0) : 0;
+        period = frameLen + 25000;
+      } else {
+        copies = boost ? (strong ? 2 : 1) : 0;
+        period = frameLen + 40000;
+      }
+      final gap = math.max(period - frameLen, 8000);
+      for (var i = 0; i < copies; i++) {
+        if (_sum(pattern) + gap + frameLen > _maxUs) break;
+        pattern.add(gap);
+        pattern.addAll(body);
+      }
+    }
+    // слишком длинно (очень длинный «сырой» код) — шлём как есть, без добавок
+    final out = _sum(pattern) > _maxUs ? body : pattern;
     try {
       IrPulse.tick.value++;
-      await _ch.invokeMethod<bool>('transmit', {'freq': p.frequency, 'pattern': pattern});
+      await _ch.invokeMethod<bool>('transmit', {'freq': p.frequency, 'pattern': out});
       return true;
     } catch (_) {
       return false;

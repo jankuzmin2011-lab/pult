@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../drivers/driver.dart';
 import '../drivers/ir_driver.dart';
 import '../drivers/phone_driver.dart';
+import '../ir/ir.dart';
 import '../models.dart';
 import '../phone/receiver_screen.dart';
 import '../screen/sounds.dart';
@@ -21,8 +22,23 @@ import 'remote_screen.dart';
 /// Открыть пульт устройства.
 Future<void> openDevice(BuildContext context, Device d, {int tab = 0}) async {
   Storage.instance.lastDeviceId = d.id;
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RemoteScreen(device: d, initialTab: tab)));
+  await Navigator.of(context).push(deviceRoute(RemoteScreen(device: d, initialTab: tab)));
 }
+
+/// Открытие пульта: экран плавно «приближается» из карточки (без рывков).
+Route<void> deviceRoute(Widget page) => PageRouteBuilder<void>(
+      transitionDuration: Duration(milliseconds: (420 * motionK).round()),
+      reverseTransitionDuration: Duration(milliseconds: (300 * motionK).round()),
+      pageBuilder: (_, __, ___) => page,
+      transitionsBuilder: (context, a, _, child) {
+        if (Pal.motion == 2) return child;
+        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        return FadeTransition(
+          opacity: c,
+          child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(c), child: child),
+        );
+      },
+    );
 
 /// «Подключить»: один экран для всего.
 Future<void> connectFlow(BuildContext context) async {
@@ -982,6 +998,14 @@ class _MorePageState extends State<MorePage> {
               ],
             ),
           ),
+          const SectionTitle('Пульт'),
+          Group(children: [
+            _switch(Icons.settings_input_antenna_rounded, Pal.red, 'Дальний ИК-луч', null, _s.irBoost, (v) {
+              _s.irBoost = v;
+              IrBlaster.boost = v;
+            }),
+            _switch(Icons.volume_up_rounded, Pal.accent, 'Громкость кнопками телефона', null, _s.volumeKeys, (v) => _s.volumeKeys = v),
+          ]),
           const SectionTitle('Отклик и батарея'),
           Group(children: [
             _switch(Icons.vibration_rounded, Pal.purple, 'Вибрация', null, _s.haptics, (v) => _s.haptics = v),
@@ -1018,7 +1042,7 @@ class _MorePageState extends State<MorePage> {
               children: [
                 Image.asset('assets/renders/ust.png', width: 120),
                 const SizedBox(height: 8),
-                Text('Пульт 14', style: T.caption),
+                Text('Пульт 15', style: T.caption),
               ],
             ),
           ),

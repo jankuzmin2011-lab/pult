@@ -557,7 +557,7 @@ class _BeamPainter extends CustomPainter {
 
 /// Карточка наклоняется в 3D к пальцу, по ней бежит блик — как у дорогих банковских карт.
 class TiltCard extends StatefulWidget {
-  const TiltCard({super.key, required this.child, this.radius = 30, this.maxTilt = 0.16});
+  const TiltCard({super.key, required this.child, this.radius = 30, this.maxTilt = 0.07});
   final Widget child;
   final double radius;
   final double maxTilt;
@@ -569,9 +569,11 @@ class TiltCard extends StatefulWidget {
 class _TiltCardState extends State<TiltCard> {
   Offset _t = Offset.zero; // −1…1
   bool _down = false;
+  Offset? _start;
+  bool _swipe = false;
 
   void _set(Offset local, Size size) {
-    if (_calm || size.isEmpty) return;
+    if (_calm || size.isEmpty || _swipe) return;
     final x = (local.dx / size.width * 2 - 1).clamp(-1.0, 1.0).toDouble();
     final y = (local.dy / size.height * 2 - 1).clamp(-1.0, 1.0).toDouble();
     setState(() {
@@ -594,18 +596,32 @@ class _TiltCardState extends State<TiltCard> {
       builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
         return Listener(
-          onPointerDown: (e) => _set(e.localPosition, size),
-          onPointerMove: (e) => _set(e.localPosition, size),
+          onPointerDown: (e) {
+            _start = e.localPosition;
+            _swipe = false;
+            _set(e.localPosition, size);
+          },
+          onPointerMove: (e) {
+            final st = _start;
+            // палец поехал в сторону — это листание карусели, наклон убираем
+            if (!_swipe && st != null && (e.localPosition - st).distance > 12) {
+              _swipe = true;
+              _release();
+              return;
+            }
+            _set(e.localPosition, size);
+          },
           onPointerUp: (_) => _release(),
           onPointerCancel: (_) => _release(),
           child: TweenAnimationBuilder<Offset>(
             tween: Tween(end: _t),
-            duration: _down ? const Duration(milliseconds: 140) : _ms(900),
-            curve: _down ? Curves.easeOut : Curves.elasticOut,
+            duration: _down ? const Duration(milliseconds: 180) : _ms(420),
+            curve: Curves.easeOutCubic,
             child: widget.child,
             builder: (context, o, child) {
+              if (o == Offset.zero) return child!;
               final m = Matrix4.identity()
-                ..setEntry(3, 2, 0.0011)
+                ..setEntry(3, 2, 0.0009)
                 ..rotateX(o.dy * widget.maxTilt)
                 ..rotateY(-o.dx * widget.maxTilt);
               final glare = math.min(1.0, o.distance);
@@ -615,23 +631,22 @@ class _TiltCardState extends State<TiltCard> {
                 child: Stack(
                   children: [
                     child!,
-                    if (glare > 0.01)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(Pal.r(widget.radius)),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: RadialGradient(
-                                  center: Alignment(o.dx, o.dy),
-                                  radius: 0.9,
-                                  colors: [Colors.white.withAlpha((46 * glare).round()), Colors.white.withAlpha(0)],
-                                ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(Pal.r(widget.radius)),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: Alignment(o.dx, o.dy),
+                                radius: 0.9,
+                                colors: [Colors.white.withAlpha((34 * glare).round()), Colors.white.withAlpha(0)],
                               ),
                             ),
                           ),
                         ),
                       ),
+                    ),
                   ],
                 ),
               );
@@ -731,7 +746,10 @@ class TabReveal extends StatefulWidget {
 }
 
 class _TabRevealState extends State<TabReveal> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(460), value: 1);
+  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(340), value: 1);
+  late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Curves.easeOut);
+  late final Animation<Offset> _slide =
+      Tween(begin: const Offset(0, 0.012), end: Offset.zero).animate(CurvedAnimation(parent: _c, curve: Curves.easeOutCubic));
 
   @override
   void didUpdateWidget(covariant TabReveal old) {
@@ -747,21 +765,7 @@ class _TabRevealState extends State<TabReveal> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (context, child) {
-        final t = Curves.easeOutCubic.transform(_c.value);
-        if (t >= 1) return child!;
-        return Opacity(
-          opacity: Curves.easeOut.transform(_c.value),
-          child: Transform.translate(
-            offset: Offset(0, 22 * (1 - t)),
-            child: Transform.scale(scale: 0.985 + 0.015 * t, child: child),
-          ),
-        );
-      },
-    );
+    return FadeTransition(opacity: _fade, child: SlideTransition(position: _slide, child: widget.child));
   }
 }
 

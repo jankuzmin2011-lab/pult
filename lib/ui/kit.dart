@@ -1382,7 +1382,7 @@ String? deviceRender(Device d) {
 /// Картинка устройства: парит, вспыхивает при отправке сигнала и плавно
 /// «перелетает» между экранами (Hero).
 class DeviceStage extends StatelessWidget {
-  const DeviceStage({super.key, required this.device, this.height = 150, this.hero = true, this.float = true});
+  const DeviceStage({super.key, required this.device, this.height = 150, this.hero = false, this.float = true});
   final Device device;
   final double height;
   final bool hero;

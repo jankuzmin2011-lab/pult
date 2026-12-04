@@ -15,6 +15,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.ConsumerIrManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.ConnectivityManager
@@ -26,6 +30,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -37,6 +42,60 @@ class MainActivity : FlutterActivity() {
     private val irExecutor = Executors.newSingleThreadExecutor()
     private var hidHelper: HidHelper? = null
     private var mcLock: WifiManager.MulticastLock? = null
+    private var keysChannel: MethodChannel? = null
+    private var catchVolume = false
+
+    // «Встряхни»: резкое движение телефона → событие в приложение.
+    private var shakeOn = false
+    private var lastShake = 0L
+    private val shakeListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent?) {
+            val e = event ?: return
+            val x = e.values[0]
+            val y = e.values[1]
+            val z = e.values[2]
+            val g = Math.sqrt((x * x + y * y + z * z).toDouble()) / SensorManager.GRAVITY_EARTH
+            val now = System.currentTimeMillis()
+            if (g > 2.5 && now - lastShake > 1200) {
+                lastShake = now
+                keysChannel?.invokeMethod("shake", null)
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    private fun listenShake(on: Boolean) {
+        val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        if (on) {
+            val acc = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+            sm.registerListener(shakeListener, acc, SensorManager.SENSOR_DELAY_GAME)
+        } else {
+            sm.unregisterListener(shakeListener)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (shakeOn) listenShake(false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (shakeOn) listenShake(true)
+    }
+
+    // Боковые кнопки громкости телефона управляют громкостью техники (пока открыт пульт).
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (catchVolume && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                keysChannel?.invokeMethod("volume", if (code == KeyEvent.KEYCODE_VOLUME_UP) 1 else -1)
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     private fun irManager(): ConsumerIrManager? {
         return try {
@@ -99,6 +158,26 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        val keys = MethodChannel(messenger, "pult/keys")
+        keysChannel = keys
+        keys.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "volumeKeys" -> {
+                    catchVolume = call.argument<Boolean>("on") ?: false
+                    result.success(true)
+                }
+                "shake" -> {
+                    val on = call.argument<Boolean>("on") ?: false
+                    if (on != shakeOn) {
+                        shakeOn = on
+                        listenShake(on)
+                    }
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }

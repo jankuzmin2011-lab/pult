@@ -227,8 +227,8 @@ class GlassNavBar extends StatelessWidget {
             return Stack(
               children: [
                 AnimatedPositioned(
-                  duration: const Duration(milliseconds: 360),
-                  curve: Curves.easeOutBack,
+                  duration: const Duration(milliseconds: 380),
+                  curve: Curves.easeOutQuint,
                   left: index * w + 5,
                   top: 5,
                   bottom: 5,
@@ -254,9 +254,9 @@ class GlassNavBar extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               AnimatedScale(
-                                scale: i == index ? 1.12 : 1.0,
-                                duration: const Duration(milliseconds: 420),
-                                curve: Curves.easeOutBack,
+                                scale: i == index ? 1.08 : 1.0,
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeOutCubic,
                                 child: Icon(items[i].$1, size: 24, color: i == index ? Pal.accentLight : Pal.text.withAlpha(210)),
                               ),
                               const SizedBox(height: 2),
