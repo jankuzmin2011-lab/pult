@@ -87,7 +87,7 @@ Widget _rocker(String title, {required VoidCallback up, required VoidCallback do
         ),
       ),
       const SizedBox(height: 8),
-      Text(title, style: TextStyle(color: Pal.muted, fontSize: 12.5, fontWeight: FontWeight.w500)),
+      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Pal.muted, fontSize: 12.5, fontWeight: FontWeight.w500)),
     ],
   );
 }
@@ -242,7 +242,7 @@ class TvPad extends StatelessWidget {
                   child: Container(
                     width: 64,
                     height: 26,
-                    decoration: BoxDecoration(color: c.$2, borderRadius: BorderRadius.circular(13)),
+                    decoration: BoxDecoration(color: c.$2, borderRadius: BorderRadius.circular(Pal.r(13))),
                   ),
                 ),
             ],
@@ -414,7 +414,7 @@ class AllButtons extends StatelessWidget {
               scale: 0.92,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(18)),
+                decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(Pal.r(18))),
                 child: Text(irLabel(n), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Pal.text)),
               ),
             ),

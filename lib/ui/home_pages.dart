@@ -38,7 +38,7 @@ Future<void> deviceMenu(BuildContext context, Device d) async {
   final action = await showModalBottomSheet<String>(
     context: context,
     backgroundColor: Pal.sheet,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Pal.r(28)))),
     builder: (c) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -47,7 +47,7 @@ Future<void> deviceMenu(BuildContext context, Device d) async {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(3))),
+              child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(Pal.r(3)))),
             ),
             const SizedBox(height: 14),
             Text(d.name, textAlign: TextAlign.center, style: T.headline),
@@ -178,7 +178,7 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
               child: Icon(icon, color: color, size: 25),
             ),
             const SizedBox(height: 7),
-            Text(label, style: TextStyle(fontSize: 12.5, color: Pal.text, fontWeight: FontWeight.w500)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: Pal.text, fontWeight: FontWeight.w500)),
           ],
         ),
       ),
@@ -228,7 +228,7 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
                   height: 6,
                   decoration: BoxDecoration(
                     color: i == _page ? Pal.text : Pal.faint,
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(Pal.r(3)),
                   ),
                 ),
             ],
@@ -271,7 +271,7 @@ class _HomePageState extends State<HomePage> with _DevicesListener<HomePage> {
                       subtitle: '${f.type.title} · ${f.ip}',
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                        decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
+                        decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(Pal.r(20))),
                         child: Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Pal.on(Pal.brand))),
                       ),
                       onTap: () => _quickAdd(f),
@@ -413,7 +413,7 @@ class _EmptyHero extends StatelessWidget {
       height: 220,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(Pal.r(30)),
         gradient: const LinearGradient(
           colors: [Color(0xFF0B3A7A), Color(0xFF0A1A33), Color(0xFF0B0C10)],
           stops: [0, 0.6, 1],
@@ -435,7 +435,7 @@ class _EmptyHero extends StatelessWidget {
             onTap: onConnect,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(Pal.r(22))),
               child: const Text('Подключить', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600, fontSize: 15)),
             ),
           ),
@@ -460,14 +460,19 @@ class HeroCard extends StatelessWidget {
     final d = device;
     final tint = deviceTint(d);
     final o = offset.clamp(-1.0, 1.0).toDouble();
-    return Pressable(
+    return TiltCard(
+      radius: 30,
+      child: Sheen(
+        radius: 30,
+        delay: (d.id.hashCode % 100) / 100,
+        child: Pressable(
       onTap: onOpen,
       onLongPress: onMenu,
       scale: 0.985,
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(Pal.r(30)),
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -590,6 +595,8 @@ class HeroCard extends StatelessWidget {
           ],
         ),
       ),
+        ),
+      ),
     );
   }
 }
@@ -605,7 +612,7 @@ class EmptyStage extends StatelessWidget {
       height: 250,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(Pal.r(30)),
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -725,7 +732,11 @@ class _QuickActionsState extends State<QuickActions> {
             child: Center(child: Icon(icon, color: Colors.white, size: 22)),
           ),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 11, color: Color(0xCCFFFFFF), fontWeight: FontWeight.w500)),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: Color(0xCCFFFFFF), fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -759,7 +770,7 @@ class _QuickActionsState extends State<QuickActions> {
     }
     return GlassLayer(
       dark: true,
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: keys),
+      child: Row(children: [for (final k in keys) Expanded(child: k)]),
     );
   }
 }
@@ -847,6 +858,14 @@ class MorePage extends StatefulWidget {
 
 class _MorePageState extends State<MorePage> {
   final Storage _s = Storage.instance;
+  late final ScrollController _scroll = ScrollController(initialScrollOffset: NavState.moreScroll)
+    ..addListener(() => NavState.moreScroll = _scroll.offset);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Widget _switch(IconData icon, Color color, String title, String? sub, bool value, ValueChanged<bool> onChanged) {
     return Cell(
@@ -883,15 +902,18 @@ class _MorePageState extends State<MorePage> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    return Stack(
+      children: [
+        SafeArea(
       bottom: false,
       child: ListView(
+        controller: _scroll,
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
         children: [
           LargeHeader(title: 'Ещё'),
           const SectionTitle('Оформление'),
           Container(
-            decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(22)),
+            decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(Pal.r(22))),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -917,6 +939,46 @@ class _MorePageState extends State<MorePage> {
                     ThemeCtl.apply();
                   }),
                 ],
+              ],
+            ),
+          ),
+          const SectionTitle('Интерфейс'),
+          Container(
+            decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(Pal.r(22))),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _label('ФОРМА'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                  child: _ShapePicker(
+                    value: _s.shape,
+                    onChanged: (i) {
+                      _s.shape = i;
+                      Haptics.select();
+                      ThemeCtl.apply();
+                    },
+                  ),
+                ),
+                if (_s.style <= 1) ...[
+                  _label('АКЦЕНТ'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+                    child: _AccentPicker(
+                      value: _s.accent,
+                      onChanged: (i) {
+                        _s.accent = i;
+                        Haptics.select();
+                        ThemeCtl.apply();
+                      },
+                    ),
+                  ),
+                ],
+                _label('АНИМАЦИИ'),
+                _segment(const ['Плавные', 'Быстрые', 'Выкл'], _s.motion.clamp(0, 2).toInt(), (i) {
+                  _s.motion = i;
+                  ThemeCtl.apply();
+                }),
               ],
             ),
           ),
@@ -956,12 +1018,139 @@ class _MorePageState extends State<MorePage> {
               children: [
                 Image.asset('assets/renders/ust.png', width: 120),
                 const SizedBox(height: 8),
-                Text('Пульт 13', style: T.caption),
+                Text('Пульт 14', style: T.caption),
               ],
             ),
           ),
         ],
       ),
+        ),
+        Positioned(top: 0, left: 0, right: 0, child: ScrollTitleBar(controller: _scroll, title: 'Ещё')),
+      ],
+    );
+  }
+}
+
+
+/// Выбор формы интерфейса: круглая, обычная, квадратная, острая — с живым превью.
+class _ShapePicker extends StatelessWidget {
+  const _ShapePicker({required this.value, required this.onChanged});
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  static const List<String> _names = ['Круглая', 'Обычная', 'Квадратная', 'Острая'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < 4; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Pressable(
+              onTap: () => onChanged(i),
+              scale: 0.94,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+                decoration: BoxDecoration(
+                  color: i == value ? Pal.fill : Pal.surface2,
+                  borderRadius: BorderRadius.circular(Pal.rFor(i, 16)),
+                  border: Border.all(color: i == value ? Pal.accentLight : Pal.line, width: i == value ? 1.6 : 0.7),
+                ),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 34,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: Pal.text.withAlpha(40),
+                              borderRadius: BorderRadius.circular(Pal.rFor(i, 9)),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: Pal.accentLight,
+                              shape: i <= 1 ? BoxShape.circle : BoxShape.rectangle,
+                              borderRadius: i <= 1 ? null : BorderRadius.circular(Pal.rFor(i, 6)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(_names[i],
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: i == value ? FontWeight.w700 : FontWeight.w500,
+                            color: i == value ? Pal.text : Pal.muted,
+                          )),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Цвет акцента: кружки цветов, выбранный — с галочкой.
+class _AccentPicker extends StatelessWidget {
+  const _AccentPicker({required this.value, required this.onChanged});
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final neutral = Pal.dark ? const Color(0xFFF5F5F7) : const Color(0xFF111114);
+    return Row(
+      children: [
+        for (var i = 0; i < Pal.accents.length; i++)
+          Expanded(
+            child: Center(
+              child: Pressable(
+            onTap: () => onChanged(i),
+            scale: 0.85,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              width: 36,
+              height: 36,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: Pal.roundButtons ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: Pal.roundButtons ? null : BorderRadius.circular(Pal.r(30)),
+                border: Border.all(color: i == value ? Pal.text : Colors.transparent, width: 2),
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: i == 0 ? neutral : Pal.accents[i],
+                  shape: Pal.roundButtons ? BoxShape.circle : BoxShape.rectangle,
+                  borderRadius: Pal.roundButtons ? null : BorderRadius.circular(Pal.r(26)),
+                ),
+                child: i == value
+                    ? Icon(Icons.check_rounded, size: 18, color: Pal.on(i == 0 ? neutral : Pal.accents[i]))
+                    : null,
+              ),
+            ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

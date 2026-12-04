@@ -2,6 +2,7 @@
 // заставка, парящие устройства, появление плиток, волна ИК-сигнала, конфетти, мигающий курсор.
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -10,12 +11,18 @@ import '../models.dart';
 import 'kit.dart';
 
 bool get _calm {
+  if (Pal.motion == 2) return true;
   try {
     return Storage.instance.saver;
   } catch (_) {
     return false;
   }
 }
+
+/// Множитель длительности: «быстрые» анимации почти вдвое короче.
+double get motionK => Pal.motion == 1 ? 0.55 : 1.0;
+
+Duration _ms(int ms) => Duration(milliseconds: (ms * motionK).round());
 
 // ---------------- Плавное появление ----------------
 
@@ -30,7 +37,7 @@ class Appear extends StatefulWidget {
 }
 
 class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(560));
   Timer? _t;
 
   @override
@@ -39,7 +46,7 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
     if (_calm) {
       _c.value = 1;
     } else {
-      _t = Timer(Duration(milliseconds: 40 * math.min(widget.index, 14)), () {
+      _t = Timer(_ms(45 * math.min(widget.index, 14)), () {
         if (mounted) _c.forward();
       });
     }
@@ -54,14 +61,14 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutBack);
+    final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutQuart);
     return AnimatedBuilder(
       animation: _c,
       builder: (context, child) => Opacity(
-        opacity: _c.value.clamp(0.0, 1.0).toDouble(),
+        opacity: Curves.easeOut.transform(_c.value.clamp(0.0, 1.0).toDouble()),
         child: Transform.translate(
-          offset: Offset(0, 18 * (1 - curve.value)),
-          child: Transform.scale(scale: 0.94 + 0.06 * curve.value, child: child),
+          offset: Offset(0, 26 * (1 - curve.value)),
+          child: Transform.scale(scale: 0.96 + 0.04 * curve.value, child: child),
         ),
       ),
       child: widget.child,
@@ -300,7 +307,7 @@ class _DoneLayerState extends State<_DoneLayer> with SingleTickerProviderStateMi
                   height: 112,
                   decoration: BoxDecoration(
                     color: Pal.dark ? const Color(0xE6202125) : const Color(0xF2FFFFFF),
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(Pal.r(28)),
                     boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 30, offset: Offset(0, 10))],
                   ),
                   child: CustomPaint(painter: _CheckPainter(draw, Pal.text)),
@@ -391,7 +398,7 @@ class IntroSplash extends StatefulWidget {
 class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStateMixin {
   /// Показываем один раз за запуск (не при смене темы).
   static bool _shown = false;
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2100));
+  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(2100));
   bool _done = false;
 
   @override
@@ -518,7 +525,7 @@ class _BeamPainter extends CustomPainter {
     );
     final screen = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(cx, top + screenH / 2), width: w * 1.24 * t, height: screenH * (0.3 + 0.7 * t)),
-      const Radius.circular(6),
+      Radius.circular(Pal.r(6)),
     );
     canvas.drawRRect(
       screen.inflate(18),
@@ -543,4 +550,262 @@ class _BeamPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BeamPainter old) => old.t != t || old.w != w;
+}
+
+
+// ---------------- Наклон карточки за пальцем ----------------
+
+/// Карточка наклоняется в 3D к пальцу, по ней бежит блик — как у дорогих банковских карт.
+class TiltCard extends StatefulWidget {
+  const TiltCard({super.key, required this.child, this.radius = 30, this.maxTilt = 0.16});
+  final Widget child;
+  final double radius;
+  final double maxTilt;
+
+  @override
+  State<TiltCard> createState() => _TiltCardState();
+}
+
+class _TiltCardState extends State<TiltCard> {
+  Offset _t = Offset.zero; // −1…1
+  bool _down = false;
+
+  void _set(Offset local, Size size) {
+    if (_calm || size.isEmpty) return;
+    final x = (local.dx / size.width * 2 - 1).clamp(-1.0, 1.0).toDouble();
+    final y = (local.dy / size.height * 2 - 1).clamp(-1.0, 1.0).toDouble();
+    setState(() {
+      _t = Offset(x, y);
+      _down = true;
+    });
+  }
+
+  void _release() {
+    if (!_down) return;
+    setState(() {
+      _t = Offset.zero;
+      _down = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final size = Size(c.maxWidth, c.maxHeight);
+        return Listener(
+          onPointerDown: (e) => _set(e.localPosition, size),
+          onPointerMove: (e) => _set(e.localPosition, size),
+          onPointerUp: (_) => _release(),
+          onPointerCancel: (_) => _release(),
+          child: TweenAnimationBuilder<Offset>(
+            tween: Tween(end: _t),
+            duration: _down ? const Duration(milliseconds: 140) : _ms(900),
+            curve: _down ? Curves.easeOut : Curves.elasticOut,
+            child: widget.child,
+            builder: (context, o, child) {
+              final m = Matrix4.identity()
+                ..setEntry(3, 2, 0.0011)
+                ..rotateX(o.dy * widget.maxTilt)
+                ..rotateY(-o.dx * widget.maxTilt);
+              final glare = math.min(1.0, o.distance);
+              return Transform(
+                alignment: Alignment.center,
+                transform: m,
+                child: Stack(
+                  children: [
+                    child!,
+                    if (glare > 0.01)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(Pal.r(widget.radius)),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: RadialGradient(
+                                  center: Alignment(o.dx, o.dy),
+                                  radius: 0.9,
+                                  colors: [Colors.white.withAlpha((46 * glare).round()), Colors.white.withAlpha(0)],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ---------------- Пробегающий отблеск ----------------
+
+/// Раз в несколько секунд по карточке пробегает мягкий отблеск света.
+class Sheen extends StatefulWidget {
+  const Sheen({super.key, required this.child, this.radius = 30, this.periodSeconds = 7, this.delay = 0});
+  final Widget child;
+  final double radius;
+  final int periodSeconds;
+  final double delay; // 0…1, чтобы карточки не блестели одновременно
+
+  @override
+  State<Sheen> createState() => _SheenState();
+}
+
+class _SheenState extends State<Sheen> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(seconds: widget.periodSeconds));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_calm) {
+      _c.value = widget.delay % 1;
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_calm) return widget.child;
+    return Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Pal.r(widget.radius)),
+              child: AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) {
+                  final t = _c.value;
+                  const win = 0.16;
+                  if (t > win) return const SizedBox();
+                  final p = Curves.easeInOut.transform(t / win) * 1.6 - 0.3; // −0.3…1.3
+                  final a = math.sin((t / win) * math.pi);
+                  final stops = [p - 0.14, p, p + 0.14].map((v) => v.clamp(0.0, 1.0).toDouble()).toList();
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: const Alignment(-1, -0.7),
+                        end: const Alignment(1, 0.7),
+                        colors: [
+                          Colors.white.withAlpha(0),
+                          Colors.white.withAlpha((30 * a).round()),
+                          Colors.white.withAlpha(0),
+                        ],
+                        stops: stops,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------- Смена вкладок ----------------
+
+/// Вкладка плавно «проявляется»: лёгкий подъём, проявление и масштаб.
+class TabReveal extends StatefulWidget {
+  const TabReveal({super.key, required this.active, required this.child});
+  final bool active;
+  final Widget child;
+
+  @override
+  State<TabReveal> createState() => _TabRevealState();
+}
+
+class _TabRevealState extends State<TabReveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(460), value: 1);
+
+  @override
+  void didUpdateWidget(covariant TabReveal old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active && !_calm) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_c.value);
+        if (t >= 1) return child!;
+        return Opacity(
+          opacity: Curves.easeOut.transform(_c.value),
+          child: Transform.translate(
+            offset: Offset(0, 22 * (1 - t)),
+            child: Transform.scale(scale: 0.985 + 0.015 * t, child: child),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ---------------- Шапка при прокрутке ----------------
+
+/// Когда большой заголовок уезжает вверх, появляется компактная размытая шапка.
+class ScrollTitleBar extends StatelessWidget {
+  const ScrollTitleBar({super.key, required this.controller, required this.title});
+  final ScrollController controller;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final o = controller.hasClients && controller.positions.length == 1 ? controller.offset : 0.0;
+        final t = ((o - 34) / 36).clamp(0.0, 1.0).toDouble();
+        if (t == 0) return const SizedBox.shrink();
+        return IgnorePointer(
+          child: Opacity(
+            opacity: t,
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 24 * t, sigmaY: 24 * t),
+                child: Container(
+                  height: top + 46,
+                  padding: EdgeInsets.only(top: top, left: 60, right: 60),
+                  decoration: BoxDecoration(
+                    color: Pal.bg.withAlpha(190),
+                    border: Border(bottom: BorderSide(color: Pal.line, width: 0.6)),
+                  ),
+                  alignment: Alignment.center,
+                  child: Transform.translate(
+                    offset: Offset(0, 8 * (1 - t)),
+                    child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.headline),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

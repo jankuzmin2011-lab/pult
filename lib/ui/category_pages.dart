@@ -90,7 +90,7 @@ Future<void> _sheet(BuildContext context, String title, List<Widget> cells) {
     context: context,
     backgroundColor: Pal.sheet,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Pal.r(28)))),
     builder: (c) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
@@ -99,7 +99,7 @@ Future<void> _sheet(BuildContext context, String title, List<Widget> cells) {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(3))),
+              child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(Pal.r(3)))),
             ),
             const SizedBox(height: 14),
             Text(title, style: T.title),
@@ -147,6 +147,7 @@ class CategoryPage extends StatefulWidget {
 
 class _CategoryPageState extends State<CategoryPage> {
   final PageController _cards = PageController(viewportFraction: 0.92);
+  final ScrollController _scroll = ScrollController();
   final AudioPlayer _audio = AudioPlayer();
   final Random _rnd = Random();
   int _page = 0;
@@ -168,6 +169,7 @@ class _CategoryPageState extends State<CategoryPage> {
   void dispose() {
     Storage.instance.rev.removeListener(_changed);
     _cards.dispose();
+    _scroll.dispose();
     _audio.dispose();
     super.dispose();
   }
@@ -420,7 +422,7 @@ class _CategoryPageState extends State<CategoryPage> {
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   width: i == _page ? 18 : 6,
                   height: 6,
-                  decoration: BoxDecoration(color: i == _page ? Pal.text : Pal.faint, borderRadius: BorderRadius.circular(3)),
+                  decoration: BoxDecoration(color: i == _page ? Pal.text : Pal.faint, borderRadius: BorderRadius.circular(Pal.r(3))),
                 ),
             ],
           ),
@@ -448,7 +450,7 @@ class _CategoryPageState extends State<CategoryPage> {
                   subtitle: f.ip,
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(Pal.r(20))),
                     child: Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Pal.on(Pal.brand))),
                   ),
                   onTap: () => _addAndOpen(
@@ -466,11 +468,14 @@ class _CategoryPageState extends State<CategoryPage> {
   @override
   Widget build(BuildContext context) {
     final list = _devices;
-    return SafeArea(
+    return Stack(
+      children: [
+        SafeArea(
       bottom: false,
       child: RefreshIndicator(
         onRefresh: () => NetScan.instance.scan(force: true),
         child: ListView(
+          controller: _scroll,
           padding: const EdgeInsets.fromLTRB(0, 6, 0, 120),
           children: [
             Padding(
@@ -510,6 +515,9 @@ class _CategoryPageState extends State<CategoryPage> {
           ],
         ),
       ),
+        ),
+        Positioned(top: 0, left: 0, right: 0, child: ScrollTitleBar(controller: _scroll, title: cat.title)),
+      ],
     );
   }
 }
@@ -529,7 +537,7 @@ class _BrandTile extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: Pal.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(Pal.r(20)),
           border: Border.all(color: Pal.line, width: 0.7),
         ),
         padding: const EdgeInsets.all(8),
@@ -647,7 +655,7 @@ class _ProjectorTricksState extends State<ProjectorTricks> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(Pal.r(20))),
                 child: Row(
                   children: [
                     const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -657,7 +665,7 @@ class _ProjectorTricksState extends State<ProjectorTricks> {
                       onTap: _runner.stop,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(16)),
+                        decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(Pal.r(16))),
                         child: const Text('Стоп', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
                       ),
                     ),

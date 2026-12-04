@@ -90,13 +90,17 @@ class GlassShape extends StatelessWidget {
       final darkBox = dark == true && !Pal.dark;
       final under = darkBox ? const Color(0x33000000) : Pal.surface3;
       final base = t == null ? under : Color.alphaBlend(t.withAlpha(170), Pal.surface2);
+      // В «квадратной» и «острой» форме круглые кнопки тоже становятся квадратными.
+      final circle = oval && Pal.roundButtons;
+      final double side = (width ?? height ?? 44.0) < (height ?? width ?? 44.0) ? (width ?? 44.0) : (height ?? width ?? 44.0);
+      final rad = oval ? Pal.r(side * 0.3) : Pal.r(radius);
       return Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
           color: base,
-          shape: oval ? BoxShape.circle : BoxShape.rectangle,
-          borderRadius: oval ? null : BorderRadius.circular(radius),
+          shape: circle ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: circle ? null : BorderRadius.circular(rad),
           border: Border.all(color: Pal.line, width: 0.8),
         ),
         child: child,
@@ -164,7 +168,7 @@ class GlassSegmented extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: Pal.fill,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(Pal.r(18)),
                   ),
                 ),
               ),
@@ -182,6 +186,8 @@ class GlassSegmented extends StatelessWidget {
                         child: Center(
                           child: Text(
                             labels[i],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
@@ -230,7 +236,7 @@ class GlassNavBar extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: Pal.fill,
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: BorderRadius.circular(Pal.r(28)),
                     ),
                   ),
                 ),
@@ -247,7 +253,12 @@ class GlassNavBar extends StatelessWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(items[i].$1, size: 24, color: i == index ? Pal.accentLight : Pal.text.withAlpha(210)),
+                              AnimatedScale(
+                                scale: i == index ? 1.12 : 1.0,
+                                duration: const Duration(milliseconds: 420),
+                                curve: Curves.easeOutBack,
+                                child: Icon(items[i].$1, size: 24, color: i == index ? Pal.accentLight : Pal.text.withAlpha(210)),
+                              ),
                               const SizedBox(height: 2),
                               Text(
                                 items[i].$2,

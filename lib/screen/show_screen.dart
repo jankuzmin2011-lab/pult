@@ -319,7 +319,7 @@ class _ShowScreenState extends State<ShowScreen> {
       context: context,
       backgroundColor: Pal.sheet,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Pal.r(28)))),
       builder: (c) => StatefulBuilder(
         builder: (c, setSheet) => SafeArea(
           child: Padding(
@@ -329,7 +329,7 @@ class _ShowScreenState extends State<ShowScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(3))),
+                  child: Container(width: 36, height: 5, decoration: BoxDecoration(color: Pal.surface3, borderRadius: BorderRadius.circular(Pal.r(3)))),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -401,7 +401,7 @@ class _ShowScreenState extends State<ShowScreen> {
             },
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(Pal.r(20)),
           color: Color.alphaBlend(bg.withAlpha(bg.a < 0.5 ? 40 : 70), Pal.surface),
           border: Border.all(color: Pal.line, width: 0.7),
         ),
@@ -581,7 +581,7 @@ class _ShowScreenState extends State<ShowScreen> {
             dividerColor: Colors.transparent,
             indicatorSize: TabBarIndicatorSize.tab,
             indicator: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(Pal.r(16)),
               color: Pal.fill,
             ),
             labelColor: Pal.text,
@@ -612,7 +612,7 @@ class _ShowScreenState extends State<ShowScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
                   decoration: BoxDecoration(
                     color: Pal.surface3,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(Pal.r(22)),
                     border: Border.all(color: Pal.line),
                   ),
                   child: Row(
@@ -632,7 +632,7 @@ class _ShowScreenState extends State<ShowScreen> {
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(16)),
+                          decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(Pal.r(16))),
                           child: const Text('Стоп', style: TextStyle(fontWeight: FontWeight.w600)),
                         ),
                       ),

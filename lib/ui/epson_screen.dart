@@ -92,7 +92,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
       context: context,
       backgroundColor: Pal.sheet,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Pal.r(28)))),
       builder: (c) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
@@ -146,7 +146,7 @@ class _EpsonSetupScreenState extends State<EpsonSetupScreen> {
                             subtitle: '${f.type.title} · ${f.ip}',
                             trailing: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                              decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(20)),
+                              decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(Pal.r(20))),
                               child: const Text('Подключить',
                                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
                             ),

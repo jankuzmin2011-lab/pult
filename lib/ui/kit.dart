@@ -33,6 +33,46 @@ class Pal {
   static bool get mono => hacker || (def?.mono ?? false);
   static bool get ultra => style == kUltraStyle;
 
+  /// Форма: 0 — круглая, 1 — обычная, 2 — квадратная, 3 — острая.
+  static int shape = 1;
+
+  /// Цвет акцента (0 — нейтральный).
+  static int accentIdx = 0;
+
+  /// Скорость анимаций: 0 — плавные, 1 — быстрые, 2 — выключены.
+  static int motion = 0;
+
+  /// Скругление углов с учётом выбранной формы.
+  static double r(double base) => rFor(shape, base);
+
+  static double rFor(int shape, double base) {
+    switch (shape) {
+      case 0:
+        return base * 1.6;
+      case 2:
+        return base * 0.36;
+      case 3:
+        return math.min(base * 0.1, 2.5);
+      default:
+        return base;
+    }
+  }
+
+  /// Круглые кнопки остаются круглыми только в «круглой» и «обычной» форме.
+  static bool get roundButtons => shape <= 1;
+
+  static const List<Color> accents = [
+    Color(0x00000000),
+    Color(0xFF0A84FF),
+    Color(0xFF30D158),
+    Color(0xFFFF9F0A),
+    Color(0xFFBF5AF2),
+    Color(0xFFFF375F),
+    Color(0xFF64D2FF),
+  ];
+  static const List<String> accentNames = ['Нейтральный', 'Синий', 'Зелёный', 'Оранжевый', 'Фиолетовый', 'Розовый', 'Голубой'];
+  static Color? get _acc => accentIdx > 0 && accentIdx < accents.length ? accents[accentIdx] : null;
+
   static Color _p(int darkC, int lightC, int hackC) => Color(hacker ? hackC : (dark ? darkC : lightC));
 
   static Color get bg => def?.bg ?? _p(0xFF000000, 0xFFF2F2F7, 0xFF000000);
@@ -52,10 +92,10 @@ class Pal {
   static Color get faint => def?.faint ?? (yellowWall ? const Color(0xFFB9A56C) : _p(0xFF55555E, 0xFFB0B0B6, 0xFF2D6B43));
 
   /// Цвет ссылок и выбранного.
-  static Color get accentLight => def?.accent ?? _p(0xFF5AA9FF, 0xFF0A6CFF, 0xFF39FF88);
+  static Color get accentLight => def?.accent ?? (hacker ? const Color(0xFF39FF88) : (_acc ?? _p(0xFF5AA9FF, 0xFF0A6CFF, 0xFF39FF88)));
 
   /// Главные кнопки: жёлтые (на жёлтых обоях — чёрные, у хакера — зелёные).
-  static Color get brand => def?.brand ?? _p(0xFFF5F5F7, 0xFF111114, 0xFF39FF88);
+  static Color get brand => def?.brand ?? (hacker ? const Color(0xFF39FF88) : (_acc ?? _p(0xFFF5F5F7, 0xFF111114, 0xFF39FF88)));
 
   /// Цвета плиток приколов.
   static const List<Color> tiles = [
@@ -97,6 +137,9 @@ class Pal {
 /// Какая вкладка открыта (чтобы после смены темы остаться на ней).
 class NavState {
   static int tab = 0;
+
+  /// Прокрутка «Ещё» (чтобы после смены настроек не прыгать наверх).
+  static double moreScroll = 0;
 }
 
 /// Переключение темы: светлая / тёмная / как в системе.
@@ -116,9 +159,18 @@ class ThemeCtl {
     } catch (_) {}
     final def = style >= 3 && style - 3 < kStyles.length ? kStyles[style - 3] : null;
     final dark = def?.dark ?? (style == 2 || mode == 2 || (mode == 0 && _systemDark()));
-    final changed = dark != Pal.dark || style != Pal.style;
+    var shape = 1, accent = 0, motion = 0;
+    try {
+      shape = Storage.instance.shape;
+      accent = Storage.instance.accent;
+      motion = Storage.instance.motion;
+    } catch (_) {}
+    final changed = dark != Pal.dark || style != Pal.style || shape != Pal.shape || accent != Pal.accentIdx || motion != Pal.motion;
     Pal.dark = dark;
     Pal.style = style;
+    Pal.shape = shape;
+    Pal.accentIdx = accent;
+    Pal.motion = motion;
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       systemNavigationBarColor: Colors.transparent,
@@ -459,7 +511,7 @@ void snack(BuildContext context, String text) {
       backgroundColor: Pal.surface3,
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Pal.r(16))),
       duration: const Duration(seconds: 2),
     ));
 }
@@ -470,7 +522,7 @@ InputDecoration fieldDecoration(String hint) => InputDecoration(
       filled: true,
       fillColor: Pal.surface2,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(Pal.r(14)), borderSide: BorderSide.none),
     );
 
 /// Спросить текст у пользователя.
@@ -480,7 +532,7 @@ Future<String?> askText(BuildContext context, String title, String hint) async {
     context: context,
     builder: (c) => AlertDialog(
       backgroundColor: Pal.sheet,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Pal.r(28))),
       title: Text(title, style: T.headline),
       content: TextField(
         controller: ctrl,
@@ -575,7 +627,7 @@ class Glass extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(Pal.r(radius)),
         color: cs != null ? null : (t != null ? Color.alphaBlend(t.withAlpha(34), Pal.surface) : Pal.surface),
         gradient: cs == null
             ? null
@@ -722,7 +774,7 @@ class Group extends StatelessWidget {
       items.add(children[i]);
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(Pal.r(22)),
       child: ColoredBox(color: Pal.surface, child: Column(mainAxisSize: MainAxisSize.min, children: items)),
     );
   }
@@ -748,7 +800,7 @@ class LargeHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (subtitle != null) Text(subtitle!, style: TextStyle(color: Pal.muted, fontSize: 15)),
+                if (subtitle != null) Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Pal.muted, fontSize: 15)),
                 Row(
                   children: [
                     Flexible(child: Text(Pal.mono ? '> $title' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.large)),
@@ -790,7 +842,7 @@ class BigTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: Pal.surface,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(Pal.r(22)),
           border: Border.all(color: Pal.line, width: 0.7),
         ),
         child: Row(
@@ -829,14 +881,14 @@ class SectionTitle extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Expanded(child: Text(cleanTitle(text), style: T.title.copyWith(fontSize: 20))),
+          Expanded(child: Text(cleanTitle(text), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.title.copyWith(fontSize: 20))),
           if (action != null)
             GestureDetector(
               onTap: () {
                 Haptics.select();
                 onAction?.call();
               },
-              child: Text(action!, style: TextStyle(color: Pal.accentLight, fontSize: 15, fontWeight: FontWeight.w500)),
+              child: Text(action!, maxLines: 1, style: TextStyle(color: Pal.accentLight, fontSize: 15, fontWeight: FontWeight.w500)),
             ),
         ],
       ),
@@ -855,8 +907,8 @@ class Pill extends StatelessWidget {
     final c = color ?? Pal.text;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: c.withAlpha(34), borderRadius: BorderRadius.circular(20)),
-      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c)),
+      decoration: BoxDecoration(color: c.withAlpha(34), borderRadius: BorderRadius.circular(Pal.r(20))),
+      child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c)),
     );
   }
 }
@@ -885,7 +937,13 @@ class KeyBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = fg ?? (color != null ? Pal.on(color!) : Pal.text);
     final inner = text != null
-        ? Text(text!, style: TextStyle(fontSize: size * 0.28, fontWeight: FontWeight.w600, color: f, letterSpacing: -0.3))
+        ? Padding(
+            padding: EdgeInsets.symmetric(horizontal: size * 0.12),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(text!, maxLines: 1, style: TextStyle(fontSize: size * 0.28, fontWeight: FontWeight.w600, color: f, letterSpacing: -0.3)),
+            ),
+          )
         : Icon(icon, color: f, size: size * 0.4);
     final c = color;
     return Column(
@@ -904,7 +962,14 @@ class KeyBtn extends StatelessWidget {
         ),
         if (label != null) ...[
           const SizedBox(height: 6),
-          Text(label!, style: TextStyle(fontSize: 11.5, color: Pal.muted, fontWeight: FontWeight.w500)),
+          SizedBox(
+            width: size + 22,
+            child: Text(label!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11.5, color: Pal.muted, fontWeight: FontWeight.w500)),
+          ),
         ],
       ],
     );
@@ -1020,7 +1085,7 @@ class WideBtn extends StatelessWidget {
         child: Container(
           height: 54,
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(17)),
+          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(Pal.r(17))),
           child: row,
         ),
       );
@@ -1033,7 +1098,7 @@ class WideBtn extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: Pal.surface2,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(Pal.r(17)),
           border: Border.all(color: Pal.line, width: 0.7),
         ),
         child: row,
@@ -1084,7 +1149,7 @@ class StatusBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       decoration: BoxDecoration(
         color: Pal.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(Pal.r(20)),
         border: Border.all(color: status.state == ConnState.error ? Pal.red.withAlpha(90) : Pal.line, width: 0.7),
       ),
       child: Row(
@@ -1098,10 +1163,22 @@ class StatusBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.text)),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, if (cur != null) cur]),
+                  transitionBuilder: (c, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(position: Tween(begin: const Offset(0, 0.3), end: Offset.zero).animate(a), child: c),
+                  ),
+                  child: Text(title,
+                      key: ValueKey(title),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.text)),
+                ),
                 if (msg.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(msg, style: T.sub),
+                  Text(msg, maxLines: 4, overflow: TextOverflow.ellipsis, style: T.sub),
                 ],
               ],
             ),
@@ -1245,7 +1322,7 @@ class FunTile extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 12, 10, 11),
         decoration: BoxDecoration(
           color: Color.alphaBlend(a.withAlpha(14), Pal.surface),
-          borderRadius: BorderRadius.circular(Pal.mono ? 12 : 20),
+          borderRadius: BorderRadius.circular(Pal.r(Pal.mono ? 12 : 20)),
           border: Border.all(color: a.withAlpha(60), width: 0.8),
         ),
         child: Column(
@@ -1256,7 +1333,7 @@ class FunTile extends StatelessWidget {
               width: 34,
               height: 34,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: a.withAlpha(34), borderRadius: BorderRadius.circular(Pal.mono ? 6 : 11)),
+              decoration: BoxDecoration(color: a.withAlpha(34), borderRadius: BorderRadius.circular(Pal.r(Pal.mono ? 6 : 11))),
               child: Icon(funIcon(emoji), color: a, size: 20),
             ),
             Text(label,
@@ -1284,7 +1361,7 @@ Widget funGrid(List<Widget> tiles) => GridView.count(
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
-      childAspectRatio: 1.0,
+      childAspectRatio: 0.94,
       children: [for (var i = 0; i < tiles.length; i++) Appear(index: i, child: tiles[i])],
     );
 

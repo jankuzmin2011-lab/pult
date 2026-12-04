@@ -403,7 +403,7 @@ class _IrUniversalScreenState extends State<IrUniversalScreen> {
                 Text(cur == null ? '—' : 'Марка: ${cur.brand.replaceAll('_', ' ')}', style: TextStyle(color: Pal.muted)),
                 const SizedBox(height: 12),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(Pal.r(8)),
                   child: LinearProgressIndicator(value: total == 0 ? 0 : _i / total, minHeight: 8),
                 ),
               ],

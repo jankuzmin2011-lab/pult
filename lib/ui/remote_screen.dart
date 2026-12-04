@@ -12,6 +12,7 @@ import 'ir_calibrate.dart';
 import 'kit.dart';
 import 'pads.dart';
 import 'phone_pad.dart';
+import 'touchpad.dart';
 
 class RemoteScreen extends StatefulWidget {
   const RemoteScreen({super.key, required this.device, this.initialTab = 0});
@@ -207,14 +208,18 @@ class _RemoteScreenState extends State<RemoteScreen> {
           },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: Pal.line)),
+            decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(Pal.r(20)), border: Border.all(color: Pal.line)),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.sync_rounded, size: 18, color: Pal.accentLight),
                 const SizedBox(width: 6),
-                Text('Не реагирует? Код ${drv.variant + 1} из ${drv.variantCount}',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: Pal.text)),
+                Flexible(
+                  child: Text('Не реагирует? Код ${drv.variant + 1} из ${drv.variantCount}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: Pal.text)),
+                ),
               ],
             ),
           ),
@@ -276,7 +281,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: GlassLayer(
                     child: GlassSegmented(
-                      labels: const ['Пульт', 'Приколы'],
+                      labels: const ['Пульт', 'Приколы', 'Тачпад'],
                       index: _tab,
                       onChanged: (i) => setState(() => _tab = i),
                     ),
@@ -307,6 +312,12 @@ class _RemoteScreenState extends State<RemoteScreen> {
                             ],
                           ),
                           FunPanel(driver: drv, runner: _runner),
+                          ListView(
+                            // свайпы — для тачпада, а не для прокрутки
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
+                            children: [TouchPad(driver: drv, press: _press)],
+                          ),
                         ],
                       ),
               ),

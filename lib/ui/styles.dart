@@ -563,11 +563,11 @@ class StylePicker extends StatelessWidget {
                   width: 74,
                   height: 98,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(Pal.r(16)),
                     border: Border.all(color: sel ? Pal.accentLight : Pal.line, width: sel ? 3 : 1),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(sel ? 13 : 15),
+                    borderRadius: BorderRadius.circular(Pal.r(sel ? 13 : 15)),
                     child: FittedBox(
                       fit: BoxFit.cover,
                       child: SizedBox(

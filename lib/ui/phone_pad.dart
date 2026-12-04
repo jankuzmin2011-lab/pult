@@ -64,7 +64,7 @@ class _PhonePadState extends State<PhonePad> {
       child: Container(
         decoration: BoxDecoration(
           color: Color.alphaBlend(bg.withAlpha(bg.a < 0.5 ? 40 : 70), Pal.surface),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Pal.r(18)),
           border: Border.all(color: Pal.line, width: 0.7),
         ),
         padding: const EdgeInsets.all(6),

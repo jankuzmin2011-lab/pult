@@ -54,12 +54,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         theme: buildTheme(),
         themeMode: ThemeMode.light,
         home: const IntroSplash(child: Shell()),
-        builder: (context, child) => Stack(
-          children: [
-            child ?? const SizedBox(),
-            const Positioned(top: 0, left: 0, right: 0, child: IrPulseOverlay()),
-          ],
-        ),
+        builder: (context, child) {
+          // Очень крупный системный шрифт ломает плитки — ограничиваем разумными рамками.
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.85, maxScaleFactor: 1.12)),
+            child: Stack(
+              children: [
+                child ?? const SizedBox(),
+                const Positioned(top: 0, left: 0, right: 0, child: IrPulseOverlay()),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -108,7 +115,10 @@ class _ShellState extends State<Shell> {
         key: ValueKey(v),
         child: Scaffold(
           extendBody: true,
-          body: IndexedStack(index: _tab, children: [for (var i = 0; i < (Pal.ultra ? 4 : 3); i++) _page(i)]),
+          body: IndexedStack(
+            index: _tab,
+            children: [for (var i = 0; i < (Pal.ultra ? 4 : 3); i++) TabReveal(active: i == _tab, child: _page(i))],
+          ),
           bottomNavigationBar: SafeArea(
             top: false,
             child: GlassNavBar(

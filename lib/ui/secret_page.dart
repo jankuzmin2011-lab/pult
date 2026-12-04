@@ -204,7 +204,7 @@ class _SecretPageState extends State<SecretPage> {
       context: context,
       backgroundColor: Pal.sheet,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Pal.r(28)))),
       builder: (c) => SafeArea(
         child: SizedBox(
           height: MediaQuery.of(c).size.height * 0.6,

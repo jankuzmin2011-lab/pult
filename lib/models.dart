@@ -162,6 +162,18 @@ class Storage {
   int get glassMode => _prefs.getInt('glass') ?? 0;
   set glassMode(int v) => _prefs.setInt('glass', v);
 
+  /// Форма интерфейса: 0 — круглая, 1 — обычная, 2 — квадратная, 3 — острая.
+  int get shape => _prefs.getInt('shape') ?? 1;
+  set shape(int v) => _prefs.setInt('shape', v);
+
+  /// Цвет акцента (0 — без цвета: белый/чёрный).
+  int get accent => _prefs.getInt('accent') ?? 0;
+  set accent(int v) => _prefs.setInt('accent', v);
+
+  /// Анимации: 0 — плавные, 1 — быстрые, 2 — выключены.
+  int get motion => _prefs.getInt('motion') ?? 0;
+  set motion(int v) => _prefs.setInt('motion', v);
+
   /// Версия оформления: при большом обновлении дизайна один раз включаем новый стиль.
   int get design => _prefs.getInt('design') ?? 0;
   set design(int v) => _prefs.setInt('design', v);

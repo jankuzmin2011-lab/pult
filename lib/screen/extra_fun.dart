@@ -401,7 +401,7 @@ class _DiceScreenState extends State<DiceScreen> {
                       }),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                        decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(20)),
+                        decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(Pal.r(20))),
                         child: Text(_coin ? '🎲  Кубик' : '🪙  Монетка',
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
                       ),

@@ -119,7 +119,7 @@ class IrSetupCard extends StatelessWidget {
         },
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
-          decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(Pal.r(20))),
           child: Row(
             children: [
               Image.asset('assets/renders/projector.png', width: 52, height: 40),

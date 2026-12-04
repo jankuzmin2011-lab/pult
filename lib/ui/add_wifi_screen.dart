@@ -111,7 +111,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
           ? Text('уже есть', style: T.caption)
           : Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(Pal.r(20))),
               child: Text('Добавить', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Pal.on(Pal.brand))),
             ),
       onTap: () => _finish(f.ip, f.type, f.name),
@@ -147,7 +147,7 @@ class _AddWifiScreenState extends State<AddWifiScreen> {
                           if (busy) ...[
                             const SizedBox(height: 10),
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(Pal.r(4)),
                               child: LinearProgressIndicator(value: p, minHeight: 4, backgroundColor: Pal.surface3),
                             ),
                           ],

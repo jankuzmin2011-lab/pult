@@ -59,7 +59,7 @@ class FunPanel extends StatelessWidget {
                   children: [
                     const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2)),
                     const SizedBox(width: 12),
-                    Expanded(child: Text('Работает: $running', style: T.headline)),
+                    Expanded(child: Text('Работает: $running', maxLines: 2, overflow: TextOverflow.ellipsis, style: T.headline)),
                     FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: Pal.red),
                       onPressed: runner.stop,
@@ -126,7 +126,7 @@ class FunPanel extends StatelessWidget {
                       scale: 0.92,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: Pal.line)),
+                        decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(Pal.r(20)), border: Border.all(color: Pal.line)),
                         child: Text('$m мин', style: const TextStyle(fontWeight: FontWeight.w500)),
                       ),
                     ),
