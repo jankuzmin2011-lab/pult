@@ -816,7 +816,7 @@ class ScrollTitleBar extends StatelessWidget {
             opacity: t,
             child: ClipRect(
               child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 24 * t, sigmaY: 24 * t),
+                filter: ui.ImageFilter.blur(sigmaX: 18 * t, sigmaY: 18 * t),
                 child: Container(
                   height: top + 46,
                   padding: EdgeInsets.only(top: top, left: 60, right: 60),

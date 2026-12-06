@@ -1332,7 +1332,9 @@ class AutoText extends StatelessWidget {
         }
         final scaler = MediaQuery.textScalerOf(context);
         final dir = Directionality.of(context);
-        final base = style.fontSize ?? 14;
+        // мерить нужно тем же шрифтом, каким текст будет нарисован (с учётом темы)
+        final eff = DefaultTextStyle.of(context).style.merge(style);
+        final base = eff.fontSize ?? 14;
         final words = text.split(RegExp(r'[\s\-]+')).where((w) => w.isNotEmpty).toList();
         bool fits(TextStyle st) {
           for (final w in words) {
@@ -1351,12 +1353,13 @@ class AutoText extends StatelessWidget {
         }
 
         var size = base;
-        var st = style;
+        var st = eff;
         while (size > base * minScale && !fits(st)) {
           size -= 0.5;
-          st = style.copyWith(fontSize: size);
+          st = eff.copyWith(fontSize: size);
         }
-        return Text(text, style: st, maxLines: maxLines, overflow: TextOverflow.ellipsis, textAlign: textAlign);
+        return Text(text,
+            style: style.copyWith(fontSize: size), maxLines: maxLines, overflow: TextOverflow.ellipsis, textAlign: textAlign);
       },
     );
   }

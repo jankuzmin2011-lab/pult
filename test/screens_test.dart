@@ -104,6 +104,13 @@ Future<void> _settle(WidgetTester t, [int ms = 900]) async {
   }
 }
 
+/// Проиграть анимацию по кадрам (а не одним прыжком).
+Future<void> _play(WidgetTester t, int ms) async {
+  for (var i = 0; i < ms ~/ 50; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
+}
+
 Future<void> _shot(WidgetTester t, String name) async {
   await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('goldens/$name.png'));
 }
@@ -272,17 +279,17 @@ void main() {
     await _settle(t, 900);
     await _shot(t, '29_roulette');
     await t.tap(find.text('Крутить'));
-    await t.pump(const Duration(milliseconds: 1500));
+    await _play(t, 1500);
     await _shot(t, '30_roulette_spin');
-    await t.pump(const Duration(milliseconds: 3200));
+    await _play(t, 3200);
     await _shot(t, '31_roulette_win');
     await t.pump(const Duration(seconds: 3));
   });
 
   scene('32_quick_power', (t) async {
     await _boot(t, devices: [_epson], tab: 2);
-    await t.scrollUntilVisible(find.text('Питание без приложения'), 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text('Питание без приложения'));
+    await _scroll(t, 600);
+    await t.tap(find.text('Питание без приложения').hitTestable());
     await _settle(t, 900);
     await _shot(t, '32_quick_power');
   });
@@ -290,7 +297,7 @@ void main() {
   scene('33_secret_reveal', (t) async {
     await _boot(t, devices: [_epson]);
     SecretReveal.show(t.element(find.byType(Scaffold).first));
-    await t.pump(const Duration(milliseconds: 1300));
+    await _play(t, 1300);
     await _shot(t, '33_secret_reveal');
     await t.pump(const Duration(seconds: 2));
   });
