@@ -1,7 +1,7 @@
 name: home_remote
 description: Пульт для телевизоров и проекторов (Android TV / Xiaomi, Samsung, LG, Epson, PJLink).
 publish_to: 'none'
-version: 15.0.0+24
+version: 16.0.0+25
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

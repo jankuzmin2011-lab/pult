@@ -142,6 +142,16 @@ class MainActivity : FlutterActivity() {
                     val ir = irManager()
                     result.success(ir != null && ir.hasIrEmitter())
                 }
+                "quickSet" -> {
+                    val name = call.argument<String>("name") ?: "Пульт"
+                    val kind = call.argument<String>("kind") ?: "tv"
+                    val codes = call.argument<List<*>>("codes") ?: emptyList<Any>()
+                    QuickPower.save(this, name, kind, codes)
+                    result.success(true)
+                }
+                "quickName" -> result.success(QuickPower.name(this))
+                "addTile" -> result.success(QuickPower.requestTile(this))
+                "addWidget" -> result.success(QuickPower.requestWidget(this))
                 "transmit" -> {
                     val ir = irManager()
                     val freq = call.argument<Int>("freq") ?: 38000

@@ -36,12 +36,25 @@ class IrBlaster {
 
   /// strong — для важных кнопок (питание): повторов больше.
   static Future<bool> send(Map<String, dynamic> signal, {bool strong = false}) async {
+    final b = build(signal, strong: strong);
+    if (b == null) return false;
+    try {
+      IrPulse.tick.value++;
+      await _ch.invokeMethod<bool>('transmit', {'freq': b.$1, 'pattern': b.$2});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Готовый сигнал для передатчика: (частота, импульсы в мкс).
+  static (int, List<int>)? build(Map<String, dynamic> signal, {bool strong = false}) {
     final p = encodeIr(signal);
-    if (p == null) return false;
+    if (p == null) return null;
     final proto = signal['p'];
     var body = List<int>.of(p.pattern);
     if (body.length.isEven) body = body.sublist(0, body.length - 1); // заканчиваем импульсом
-    if (body.isEmpty) return false;
+    if (body.isEmpty) return null;
     final frameLen = _sum(body);
     final isNec = proto == 'NEC' || proto == 'NECext' || (proto == null && body.first > 8000 && body.first < 10000);
     final isSamsung = proto == 'Samsung32' ||
@@ -85,13 +98,7 @@ class IrBlaster {
     }
     // слишком длинно (очень длинный «сырой» код) — шлём как есть, без добавок
     final out = _sum(pattern) > _maxUs ? body : pattern;
-    try {
-      IrPulse.tick.value++;
-      await _ch.invokeMethod<bool>('transmit', {'freq': p.frequency, 'pattern': out});
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return (p.frequency, out);
   }
 }
 

@@ -23,6 +23,7 @@ import 'home_pages.dart';
 import 'ir_calibrate.dart';
 import 'ir_setup_screen.dart';
 import 'kit.dart';
+import 'roulette.dart';
 
 enum Cat { projector, tv, phone }
 
@@ -680,6 +681,8 @@ class _ProjectorTricksState extends State<ProjectorTricks> {
         if (tricks.isEmpty)
           Glass(child: Text('Загружаю…', style: T.sub))
         else ...[
+          RouletteBanner(onTap: () => showPrankRoulette(context, tricks: tricks, onRun: _runner.start)),
+          const SizedBox(height: 12),
           funGrid([for (var i = 0; i < best.length; i++) _trickTile(best[i], i)]),
           if (rest.isNotEmpty)
             Theme(

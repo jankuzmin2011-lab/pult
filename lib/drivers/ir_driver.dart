@@ -174,6 +174,16 @@ class IrDriver extends RemoteDriver {
   }
 
   /// Все разные коды кнопки у всех вариантов (для включения — шлём все).
+  /// Коды питания этого устройства (для кнопки в шторке и виджета на рабочем столе).
+  List<Map<String, dynamic>> powerSignals() {
+    final fp = _foundPower;
+    if (fp != null) return [fp.signal];
+    final list = isSmart && _variants.length > 1
+        ? _all(const ['power'], useLock: false)
+        : [if (_keys[RKey.power] != null) _keys[RKey.power]!];
+    return [for (final b in list.take(6)) b.signal];
+  }
+
   List<IrButton> _all(List<String> keyNames, {bool useLock = true}) {
     final out = <IrButton>[];
     final seen = <String>{};

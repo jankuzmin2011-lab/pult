@@ -37,7 +37,7 @@ class Appear extends StatefulWidget {
 }
 
 class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(560));
+  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(500));
   Timer? _t;
 
   @override
@@ -46,7 +46,7 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
     if (_calm) {
       _c.value = 1;
     } else {
-      _t = Timer(_ms(45 * math.min(widget.index, 14)), () {
+      _t = Timer(_ms(32 * math.min(widget.index, 14)), () {
         if (mounted) _c.forward();
       });
     }
@@ -108,16 +108,19 @@ class _FloatingState extends State<Floating> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     if (_calm) return widget.child;
-    return AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (context, child) {
-        final a = _c.value * 2 * math.pi;
-        return Transform.translate(
-          offset: Offset(0, math.sin(a) * widget.amplitude),
-          child: Transform.rotate(angle: math.sin(a + 1.2) * 0.006, child: child),
-        );
-      },
+    // Отдельные слои: двигается только картинка, карточка вокруг не перерисовывается.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        child: RepaintBoundary(child: widget.child),
+        builder: (context, child) {
+          final a = _c.value * 2 * math.pi;
+          return Transform.translate(
+            offset: Offset(0, math.sin(a) * widget.amplitude),
+            child: Transform.rotate(angle: math.sin(a + 1.2) * 0.006, child: child),
+          );
+        },
+      ),
     );
   }
 }
@@ -159,7 +162,8 @@ class _SignalGlowState extends State<SignalGlow> with SingleTickerProviderStateM
       children: [
         Positioned.fill(
           child: IgnorePointer(
-            child: AnimatedBuilder(
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
               animation: _c,
               builder: (context, _) {
                 final t = _c.value;
@@ -174,6 +178,7 @@ class _SignalGlowState extends State<SignalGlow> with SingleTickerProviderStateM
                   ),
                 );
               },
+              ),
             ),
           ),
         ),
@@ -217,15 +222,17 @@ class _IrPulseOverlayState extends State<IrPulseOverlay> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) {
-          if (_c.value == 0 || _c.value == 1) return const SizedBox.shrink();
-          return CustomPaint(
-            size: const Size(double.infinity, 140),
-            painter: _WavePainter(_c.value, Pal.accentLight),
-          );
-        },
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) {
+            if (_c.value == 0 || _c.value == 1) return const SizedBox.shrink();
+            return CustomPaint(
+              size: const Size(double.infinity, 140),
+              painter: _WavePainter(_c.value, Pal.accentLight),
+            );
+          },
+        ),
       ),
     );
   }
@@ -398,7 +405,7 @@ class IntroSplash extends StatefulWidget {
 class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStateMixin {
   /// Показываем один раз за запуск (не при смене темы).
   static bool _shown = false;
-  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(2100));
+  late final AnimationController _c = AnimationController(vsync: this, duration: _ms(1750));
   bool _done = false;
 
   @override
@@ -438,8 +445,14 @@ class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStat
               final out = Curves.easeIn.transform(_seg(t, 0.84, 1.0));
               final size = MediaQuery.of(context).size;
               final w = math.min(size.width * 0.62, 300.0);
-              return IgnorePointer(
-                child: Opacity(
+              // Material — чтобы у текста был правильный стиль (иначе Flutter рисует
+              // «аварийный» жёлтый двойной подчёрк).
+              return Material(
+                type: MaterialType.transparency,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _c.animateTo(1, duration: const Duration(milliseconds: 260)),
+                  child: Opacity(
                   opacity: 1 - out,
                   child: Container(
                     color: const Color(0xFF050506),
@@ -463,7 +476,7 @@ class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStat
                                   fontFamily: Pal.mono ? 'monospace' : 'InterDisplay',
                                   fontSize: 40,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: -1.2 + 6 * (1 - text),
+                                  letterSpacing: 0.5 + 6 * (1 - text),
                                   color: Colors.white,
                                 ),
                               ),
@@ -477,13 +490,14 @@ class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStat
                             opacity: appear,
                             child: Transform.scale(
                               scale: (0.92 + 0.08 * appear) * (1 + out * 0.15),
-                              child: Image.asset('assets/renders/ust.png', width: w),
+                              child: Image.asset('assets/renders/ust.png', width: w, cacheWidth: (w * 3).round()),
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
+                ),
                 ),
               );
             },
@@ -673,19 +687,29 @@ class Sheen extends StatefulWidget {
 }
 
 class _SheenState extends State<Sheen> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(seconds: widget.periodSeconds));
+  // Анимация крутится только во время самого блика (~1 с), а не постоянно.
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1150));
+  Timer? _t;
 
   @override
   void initState() {
     super.initState();
-    if (!_calm) {
-      _c.value = widget.delay % 1;
-      _c.repeat();
-    }
+    if (_calm) return;
+    final first = Duration(milliseconds: (1200 + widget.delay * widget.periodSeconds * 1000).round());
+    _t = Timer(first, () {
+      _shine();
+      _t = Timer.periodic(Duration(seconds: widget.periodSeconds), (_) => _shine());
+    });
+  }
+
+  void _shine() {
+    if (!mounted) return;
+    _c.forward(from: 0);
   }
 
   @override
   void dispose() {
+    _t?.cancel();
     _c.dispose();
     super.dispose();
   }
@@ -698,32 +722,33 @@ class _SheenState extends State<Sheen> with SingleTickerProviderStateMixin {
         widget.child,
         Positioned.fill(
           child: IgnorePointer(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(Pal.r(widget.radius)),
-              child: AnimatedBuilder(
-                animation: _c,
-                builder: (context, _) {
-                  final t = _c.value;
-                  const win = 0.16;
-                  if (t > win) return const SizedBox();
-                  final p = Curves.easeInOut.transform(t / win) * 1.6 - 0.3; // −0.3…1.3
-                  final a = math.sin((t / win) * math.pi);
-                  final stops = [p - 0.14, p, p + 0.14].map((v) => v.clamp(0.0, 1.0).toDouble()).toList();
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: const Alignment(-1, -0.7),
-                        end: const Alignment(1, 0.7),
-                        colors: [
-                          Colors.white.withAlpha(0),
-                          Colors.white.withAlpha((30 * a).round()),
-                          Colors.white.withAlpha(0),
-                        ],
-                        stops: stops,
+            child: RepaintBoundary(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(Pal.r(widget.radius)),
+                child: AnimatedBuilder(
+                  animation: _c,
+                  builder: (context, _) {
+                    final t = _c.value;
+                    if (t == 0 || t == 1) return const SizedBox();
+                    final p = Curves.easeInOut.transform(t) * 1.6 - 0.3; // −0.3…1.3
+                    final a = math.sin(t * math.pi);
+                    final stops = [p - 0.14, p, p + 0.14].map((v) => v.clamp(0.0, 1.0).toDouble()).toList();
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: const Alignment(-1, -0.7),
+                          end: const Alignment(1, 0.7),
+                          colors: [
+                            Colors.white.withAlpha(0),
+                            Colors.white.withAlpha((30 * a).round()),
+                            Colors.white.withAlpha(0),
+                          ],
+                          stops: stops,
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -812,4 +837,138 @@ class ScrollTitleBar extends StatelessWidget {
       },
     );
   }
+}
+
+// ---------------- Секрет открыт ----------------
+
+/// Замок открывается, вокруг расходятся кольца, и появляется надпись.
+class SecretReveal {
+  static void show(BuildContext context) {
+    final overlay = Overlay.maybeOf(context);
+    if (overlay == null) return;
+    late OverlayEntry e;
+    e = OverlayEntry(builder: (_) => _SecretLayer(onDone: () => e.remove()));
+    overlay.insert(e);
+  }
+}
+
+class _SecretLayer extends StatefulWidget {
+  const _SecretLayer({required this.onDone});
+  final VoidCallback onDone;
+
+  @override
+  State<_SecretLayer> createState() => _SecretLayerState();
+}
+
+class _SecretLayerState extends State<_SecretLayer> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))
+    ..forward().whenComplete(widget.onDone);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  static double _seg(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0).toDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) {
+            final t = _c.value;
+            final inT = Curves.easeOutCubic.transform(_seg(t, 0, 0.18));
+            final open = Curves.easeOutBack.transform(_seg(t, 0.2, 0.42));
+            final rings = _seg(t, 0.25, 0.9);
+            final text = Curves.easeOut.transform(_seg(t, 0.4, 0.6));
+            final out = Curves.easeIn.transform(_seg(t, 0.82, 1));
+            const green = Color(0xFF39FF88);
+            return Opacity(
+              opacity: 1 - out,
+              child: Container(
+                color: Color.fromRGBO(0, 0, 0, 0.72 * inT),
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 220,
+                      height: 220,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CustomPaint(size: const Size(220, 220), painter: _RingsPainter(rings, green)),
+                          Transform.scale(
+                            scale: 0.6 + 0.4 * inT,
+                            child: Container(
+                              width: 104,
+                              height: 104,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF0E1511),
+                                border: Border.all(color: green.withAlpha(200), width: 2),
+                                boxShadow: [BoxShadow(color: green.withAlpha((120 * open).round()), blurRadius: 40)],
+                              ),
+                              child: Icon(open > 0.5 ? Icons.lock_open_rounded : Icons.lock_rounded, color: green, size: 46),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Opacity(
+                      opacity: text,
+                      child: Transform.translate(
+                        offset: Offset(0, 12 * (1 - text)),
+                        child: const Column(
+                          children: [
+                            Text('Секрет открыт',
+                                style: TextStyle(
+                                    fontFamily: 'InterDisplay', fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white)),
+                            SizedBox(height: 6),
+                            Text('Новая вкладка «Секрет» внизу', style: TextStyle(fontSize: 14, color: Color(0xCCFFFFFF))),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _RingsPainter extends CustomPainter {
+  _RingsPainter(this.t, this.color);
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t <= 0 || t >= 1) return;
+    final c = size.center(Offset.zero);
+    for (var i = 0; i < 3; i++) {
+      final k = ((t - i * 0.18) / 0.64).clamp(0.0, 1.0).toDouble();
+      if (k <= 0 || k >= 1) continue;
+      canvas.drawCircle(
+        c,
+        52 + 58 * Curves.easeOutCubic.transform(k),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5 * (1 - k) + 0.5
+          ..color = color.withAlpha(((1 - k) * 200).round()),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingsPainter old) => old.t != t;
 }

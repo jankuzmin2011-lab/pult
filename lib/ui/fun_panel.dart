@@ -5,6 +5,7 @@ import '../drivers/driver.dart';
 import '../fun/fun.dart';
 import '../screen/show_screen.dart';
 import 'kit.dart';
+import 'roulette.dart';
 
 class FunPanel extends StatelessWidget {
   const FunPanel({super.key, required this.driver, required this.runner});
@@ -79,6 +80,8 @@ class FunPanel extends StatelessWidget {
         ],
         if (tricks.isNotEmpty) ...[
           const SectionTitle('Приколы с пультом'),
+          RouletteBanner(onTap: () => showPrankRoulette(context, tricks: tricks, onRun: runner.start)),
+          const SizedBox(height: 12),
           GridView.count(
             crossAxisCount: 3,
             shrinkWrap: true,

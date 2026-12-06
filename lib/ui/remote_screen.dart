@@ -9,6 +9,7 @@ import '../drivers/phone_driver.dart';
 import '../fun/fun.dart';
 import '../models.dart';
 import '../util/hw_keys.dart';
+import '../util/quick_power.dart';
 import 'drivers_factory.dart';
 import 'fun_panel.dart';
 import 'ir_calibrate.dart';
@@ -44,7 +45,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
     Storage.instance.lastDeviceId = widget.device.id;
     _driver.status.addListener(_onStatus);
     _prev = _driver.st;
-    if (_driver.st != ConnState.connected) _driver.connect();
+    if (_driver.st != ConnState.connected) {
+      _driver.connect();
+    } else {
+      QuickPower.remember(widget.device, _driver);
+    }
     if (Storage.instance.volumeKeys && _driver is! PhoneDriver) HwKeys.volume(_onVolumeKey);
   }
 
@@ -104,6 +109,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
     _prev = s;
     if (mounted) setState(() {});
     if (s == ConnState.connected) {
+      QuickPower.remember(widget.device, _driver);
       Haptics.success();
       Storage.instance.log('🔗', 'Подключено: ${widget.device.name}');
     } else if (s == ConnState.error) {
@@ -126,7 +132,33 @@ class _RemoteScreenState extends State<RemoteScreen> {
     super.dispose();
   }
 
+  // ---- секретный код: ↑ ↑ ↓ ↓ ← → ← → OK ----
+  static const List<RKey> _konami = [
+    RKey.up, RKey.up, RKey.down, RKey.down, RKey.left, RKey.right, RKey.left, RKey.right, RKey.ok,
+  ];
+  final List<RKey> _seq = <RKey>[];
+
+  void _track(RKey k) {
+    _seq.add(k);
+    if (_seq.length > _konami.length) _seq.removeAt(0);
+    if (_seq.length != _konami.length) return;
+    for (var i = 0; i < _konami.length; i++) {
+      if (_seq[i] != _konami[i]) return;
+    }
+    _seq.clear();
+    if (Pal.secret || Pal.ultra) {
+      snack(context, 'Секретная вкладка уже открыта');
+      return;
+    }
+    Storage.instance.secretUnlocked = true;
+    Pal.secret = true;
+    NavState.unlock.value++;
+    Haptics.success();
+    SecretReveal.show(context);
+  }
+
   Future<void> _press(RKey k) async {
+    _track(k);
     final drv = _driver;
     final backup = IrFallback.brandOf(widget.device) != null && widget.device.type != DeviceType.ir;
     // Проектор не на связи по Wi-Fi (выключен / другая сеть) — сразу ИК.
@@ -365,6 +397,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                     : IndexedStack(
                         index: _tab,
                         children: [
+                          for (final (i, page) in [
                           ListView(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                             children: [
@@ -392,6 +425,9 @@ class _RemoteScreenState extends State<RemoteScreen> {
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
                             children: [VolumeKnob(driver: drv, send: _press)],
                           ),
+                          ].indexed)
+                            // неактивные вкладки «спят», активная плавно проявляется
+                            TickerMode(enabled: i == _tab, child: TabReveal(active: i == _tab, child: page)),
                         ],
                       ),
               ),

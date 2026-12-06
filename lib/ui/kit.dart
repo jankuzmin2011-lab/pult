@@ -31,7 +31,9 @@ class Pal {
 
   /// Моноширинный шрифт заголовков и «>» перед ними.
   static bool get mono => hacker || (def?.mono ?? false);
-  static bool get ultra => style == kUltraStyle;
+  /// Секретная вкладка: стиль «Ультра хакер» или открыта секретным кодом.
+  static bool secret = false;
+  static bool get ultra => style == kUltraStyle || secret;
 
   /// Форма: 0 — круглая, 1 — обычная, 2 — квадратная, 3 — острая.
   static int shape = 1;
@@ -138,6 +140,9 @@ class Pal {
 class NavState {
   static int tab = 0;
 
+  /// Сигнал «секретная вкладка открылась» — нижнее меню перестраивается.
+  static final ValueNotifier<int> unlock = ValueNotifier<int>(0);
+
   /// Прокрутка «Ещё» (чтобы после смены настроек не прыгать наверх).
   static double moreScroll = 0;
 }
@@ -161,6 +166,7 @@ class ThemeCtl {
     final dark = def?.dark ?? (style == 2 || mode == 2 || (mode == 0 && _systemDark()));
     var shape = 1, accent = 0, motion = 0;
     try {
+      Pal.secret = Storage.instance.secretUnlocked;
       shape = Storage.instance.shape;
       accent = Storage.instance.accent;
       motion = Storage.instance.motion;
@@ -188,13 +194,13 @@ class T {
   static String get _display => Pal.mono ? 'monospace' : 'InterDisplay';
 
   static TextStyle get large => TextStyle(
-      fontFamily: _display, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.9, height: 1.1, color: Pal.text);
+      fontFamily: _display, fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 0, height: 1.15, color: Pal.text);
   static TextStyle get title => TextStyle(
-      fontFamily: _display, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: Pal.text);
-  static TextStyle get headline => TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: Pal.text);
-  static TextStyle get body => TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: -0.2, color: Pal.text);
-  static TextStyle get sub => TextStyle(fontSize: 13.5, letterSpacing: -0.1, color: Pal.muted, height: 1.3);
-  static TextStyle get caption => TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Pal.muted);
+      fontFamily: _display, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.1, height: 1.2, color: Pal.text);
+  static TextStyle get headline => TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.25, color: Pal.text);
+  static TextStyle get body => TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, height: 1.25, color: Pal.text);
+  static TextStyle get sub => TextStyle(fontSize: 13.5, letterSpacing: 0.05, color: Pal.muted, height: 1.35);
+  static TextStyle get caption => TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.1, color: Pal.muted);
 }
 
 // ---------- Вибро-отклик ----------
@@ -306,6 +312,13 @@ IconData? emojiIcon(String? e) => e == null ? null : _emojiIcons[e];
 
 /// Убирает эмодзи в начале заголовка («✨ Найдено» → «Найдено»).
 String cleanTitle(String s) => s.replaceFirst(RegExp(r'^[^\p{L}\p{N}«"(]+', unicode: true), '');
+
+/// Текст без эмодзи (в сообщениях они выглядят «мультяшно»).
+String noEmoji(String s) => s
+    .replaceAll(RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]', unicode: true), '')
+    .replaceAll(RegExp(r'\s{2,}'), ' ')
+    .replaceAllMapped(RegExp(r'\s+([.,!?…])'), (m) => m[1]!)
+    .trim();
 
 // ---------- Тема и фон ----------
 
@@ -507,7 +520,7 @@ void snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(text, style: TextStyle(color: Pal.text, fontWeight: FontWeight.w500)),
+      content: Text(noEmoji(text), style: TextStyle(color: Pal.text, fontWeight: FontWeight.w500)),
       backgroundColor: Pal.surface3,
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
@@ -941,7 +954,7 @@ class KeyBtn extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: size * 0.12),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(text!, maxLines: 1, style: TextStyle(fontSize: size * 0.28, fontWeight: FontWeight.w600, color: f, letterSpacing: -0.3)),
+              child: Text(text!, maxLines: 1, style: TextStyle(fontSize: size * 0.28, fontWeight: FontWeight.w600, color: f, letterSpacing: 0)),
             ),
           )
         : Icon(icon, color: f, size: size * 0.4);
@@ -1011,7 +1024,7 @@ class ControlTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600, color: c != null ? Pal.on(c) : Pal.text, letterSpacing: -0.2)),
+                      fontSize: 14, fontWeight: FontWeight.w600, color: c != null ? Pal.on(c) : Pal.text, letterSpacing: 0)),
             ],
           ),
         ),
@@ -1074,7 +1087,7 @@ class WideBtn extends StatelessWidget {
           child: Text(text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fc, letterSpacing: -0.2)),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fc, letterSpacing: 0)),
         ),
       ],
     );
@@ -1143,7 +1156,7 @@ class StatusBanner extends StatelessWidget {
         color = Pal.red;
         title = 'Не получилось подключиться';
     }
-    final msg = cleanTitle(status.message);
+    final msg = noEmoji(cleanTitle(status.message));
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
@@ -1299,6 +1312,56 @@ const Map<String, IconData> _funIcons = {
   '📷': Icons.photo_camera_rounded, '⭐': Icons.star_rounded, '😈': Icons.terminal_rounded,
 };
 
+/// Текст, который сам чуть уменьшается, если длинное слово не помещается
+/// (вместо обрезки «Проектор настраивает…»).
+class AutoText extends StatelessWidget {
+  const AutoText(this.text,
+      {super.key, required this.style, this.maxLines = 2, this.minScale = 0.72, this.textAlign = TextAlign.start});
+  final String text;
+  final TextStyle style;
+  final int maxLines;
+  final double minScale;
+  final TextAlign textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (!c.maxWidth.isFinite) {
+          return Text(text, style: style, maxLines: maxLines, overflow: TextOverflow.ellipsis, textAlign: textAlign);
+        }
+        final scaler = MediaQuery.textScalerOf(context);
+        final dir = Directionality.of(context);
+        final base = style.fontSize ?? 14;
+        final words = text.split(RegExp(r'[\s\-]+')).where((w) => w.isNotEmpty).toList();
+        bool fits(TextStyle st) {
+          for (final w in words) {
+            final tp = TextPainter(text: TextSpan(text: w, style: st), textDirection: dir, textScaler: scaler, maxLines: 1)
+              ..layout();
+            final wide = tp.width > c.maxWidth;
+            tp.dispose();
+            if (wide) return false;
+          }
+          final tp = TextPainter(
+              text: TextSpan(text: text, style: st), textDirection: dir, textScaler: scaler, maxLines: maxLines)
+            ..layout(maxWidth: c.maxWidth);
+          final over = tp.didExceedMaxLines;
+          tp.dispose();
+          return !over;
+        }
+
+        var size = base;
+        var st = style;
+        while (size > base * minScale && !fits(st)) {
+          size -= 0.5;
+          st = style.copyWith(fontSize: size);
+        }
+        return Text(text, style: st, maxLines: maxLines, overflow: TextOverflow.ellipsis, textAlign: textAlign);
+      },
+    );
+  }
+}
+
 /// Иконка прикола (вместо эмодзи — строгая иконка).
 IconData funIcon(String emoji) => _funIcons[emoji] ?? Icons.terminal_rounded;
 
@@ -1336,15 +1399,14 @@ class FunTile extends StatelessWidget {
               decoration: BoxDecoration(color: a.withAlpha(34), borderRadius: BorderRadius.circular(Pal.r(Pal.mono ? 6 : 11))),
               child: Icon(funIcon(emoji), color: a, size: 20),
             ),
-            Text(label,
+            AutoText(label,
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: Pal.text,
                   fontWeight: FontWeight.w600,
                   fontSize: Pal.mono ? 11.5 : 12.5,
-                  height: 1.15,
-                  letterSpacing: Pal.mono ? 0 : -0.2,
+                  height: 1.18,
+                  letterSpacing: 0,
                   fontFamily: Pal.mono ? 'monospace' : null,
                 )),
           ],
@@ -1367,6 +1429,23 @@ Widget funGrid(List<Widget> tiles) => GridView.count(
 
 
 // ---------------- Настоящие картинки устройств ----------------
+
+/// Картинка-рендер, декодированная сразу в нужном размере (меньше памяти, быстрее).
+Widget renderImage(BuildContext context, String path, {double? height, double? width, BoxFit fit = BoxFit.contain}) {
+  final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3.0;
+  return RepaintBoundary(
+    child: Image.asset(
+      path,
+      height: height,
+      width: width,
+      fit: fit,
+      cacheHeight: height != null ? (height * dpr).round() : null,
+      cacheWidth: height == null && width != null ? (width * dpr).round() : null,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true,
+    ),
+  );
+}
 
 /// 3D-рендер устройства (проектор, ультракороткофокусный проектор, телевизор) или null.
 String? deviceRender(Device d) {
@@ -1393,7 +1472,7 @@ class DeviceStage extends StatelessWidget {
     final img = deviceRender(device);
     Widget w = img == null
         ? Center(child: DeviceIcon(device: device, size: height * 0.6, color: Pal.muted))
-        : Image.asset(img, height: height, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
+        : renderImage(context, img, height: height);
     if (float) w = Floating(child: w);
     w = SignalGlow(child: SizedBox(height: height, child: Center(child: w)));
     if (hero) {

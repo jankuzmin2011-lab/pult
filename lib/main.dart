@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ir/ir.dart';
 import 'models.dart';
+import 'util/quick_power.dart';
 import 'ui/category_pages.dart';
 import 'ui/home_pages.dart';
 import 'ui/kit.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
     Storage.instance.design = 13;
   }
   IrBlaster.boost = Storage.instance.irBoost;
+  QuickPower.load();
   ThemeCtl.apply();
   runApp(const MyApp());
 }
@@ -87,6 +89,22 @@ class _ShellState extends State<Shell> {
   late int _tab = NavState.tab.clamp(0, Pal.ultra ? 3 : 2).toInt();
   late final Set<int> _built = {_tab};
 
+  @override
+  void initState() {
+    super.initState();
+    NavState.unlock.addListener(_onUnlock);
+  }
+
+  @override
+  void dispose() {
+    NavState.unlock.removeListener(_onUnlock);
+    super.dispose();
+  }
+
+  void _onUnlock() {
+    if (mounted) setState(() {});
+  }
+
   void _go(int i) {
     setState(() {
       _tab = i;
@@ -119,7 +137,11 @@ class _ShellState extends State<Shell> {
           extendBody: true,
           body: IndexedStack(
             index: _tab,
-            children: [for (var i = 0; i < (Pal.ultra ? 4 : 3); i++) TabReveal(active: i == _tab, child: _page(i))],
+            children: [
+              // Скрытые вкладки «спят»: их анимации не крутятся и не тратят батарею.
+              for (var i = 0; i < (Pal.ultra ? 4 : 3); i++)
+                TickerMode(enabled: i == _tab, child: TabReveal(active: i == _tab, child: _page(i))),
+            ],
           ),
           bottomNavigationBar: SafeArea(
             top: false,

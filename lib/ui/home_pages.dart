@@ -12,6 +12,7 @@ import '../ir/ir.dart';
 import '../models.dart';
 import '../phone/receiver_screen.dart';
 import '../screen/sounds.dart';
+import '../util/quick_power.dart';
 import '../util/scanner.dart';
 import 'add_wifi_screen.dart';
 import 'drivers_factory.dart';
@@ -444,7 +445,7 @@ class _EmptyHero extends StatelessWidget {
           const Icon(Icons.settings_remote_rounded, color: Colors.white, size: 30),
           const Spacer(),
           const Text('Добавьте устройство',
-              style: TextStyle(fontFamily: 'InterDisplay', fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: -0.5)),
+              style: TextStyle(fontFamily: 'InterDisplay', fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0)),
           const SizedBox(height: 4),
           const SizedBox(height: 14),
           Pressable(
@@ -567,7 +568,7 @@ class HeroCard extends StatelessWidget {
                                 fontSize: 22,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
-                                letterSpacing: -0.5)),
+                                letterSpacing: 0)),
                         const SizedBox(height: 3),
                         Row(
                           children: [
@@ -667,7 +668,7 @@ class EmptyStage extends StatelessWidget {
               children: [
                 Text(projector ? 'Добавьте проектор' : 'Добавьте телевизор',
                     style: const TextStyle(
-                        fontFamily: 'InterDisplay', fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: -0.4)),
+                        fontFamily: 'InterDisplay', fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0)),
                 const SizedBox(height: 4),
                 const Text('Выберите марку ниже', style: TextStyle(fontSize: 13, color: Color(0x99FFFFFF))),
               ],
@@ -716,6 +717,7 @@ class _QuickActionsState extends State<QuickActions> {
       }
       await d.send(k);
       Storage.instance.log('🎮', '$label · ${widget.device.name}');
+      if (k == RKey.power) QuickPower.remember(widget.device, d);
     } catch (e) {
       Haptics.error();
       if (mounted) snack(context, netError(e));
@@ -1005,6 +1007,16 @@ class _MorePageState extends State<MorePage> {
               IrBlaster.boost = v;
             }),
             _switch(Icons.volume_up_rounded, Pal.accent, 'Громкость кнопками телефона', null, _s.volumeKeys, (v) => _s.volumeKeys = v),
+            ValueListenableBuilder<String?>(
+              valueListenable: QuickPower.device,
+              builder: (context, name, _) => Cell(
+                icon: Icons.power_settings_new_rounded,
+                color: Pal.green,
+                title: 'Питание без приложения',
+                subtitle: name == null ? 'Шторка и виджет' : 'Сейчас: $name',
+                onTap: () => showQuickPowerSheet(context),
+              ),
+            ),
           ]),
           const SectionTitle('Отклик и батарея'),
           Group(children: [
@@ -1042,7 +1054,7 @@ class _MorePageState extends State<MorePage> {
               children: [
                 Image.asset('assets/renders/ust.png', width: 120),
                 const SizedBox(height: 8),
-                Text('Пульт 15', style: T.caption),
+                Text('Пульт 16', style: T.caption),
               ],
             ),
           ),
@@ -1175,6 +1187,112 @@ class _AccentPicker extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+
+/// Как получить кнопку питания в шторке и на рабочем столе.
+Future<void> showQuickPowerSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Pal.sheet,
+    isScrollControlled: true,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Pal.r(28)))),
+    builder: (context) => const _QuickPowerSheet(),
+  );
+}
+
+class _QuickPowerSheet extends StatefulWidget {
+  const _QuickPowerSheet();
+
+  @override
+  State<_QuickPowerSheet> createState() => _QuickPowerSheetState();
+}
+
+class _QuickPowerSheetState extends State<_QuickPowerSheet> {
+  String? _hint;
+
+  Widget _option(IconData icon, String title, Future<bool> Function() ask, String manual) {
+    return Expanded(
+      child: Pressable(
+        onTap: () async {
+          Haptics.select();
+          final ok = await ask();
+          if (!mounted) return;
+          setState(() => _hint = ok ? null : manual);
+        },
+        scale: 0.95,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 10),
+          decoration: BoxDecoration(
+            color: Pal.surface,
+            borderRadius: BorderRadius.circular(Pal.r(22)),
+            border: Border.all(color: Pal.line, width: 0.8),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 30, color: Pal.accentLight),
+              const SizedBox(height: 10),
+              AutoText(title, maxLines: 2, textAlign: TextAlign.center, style: T.body.copyWith(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 5,
+                decoration: BoxDecoration(color: Pal.faint, borderRadius: BorderRadius.circular(3)),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text('Питание без приложения', style: T.title),
+            const SizedBox(height: 6),
+            ValueListenableBuilder<String?>(
+              valueListenable: QuickPower.device,
+              builder: (context, name, _) => Text(
+                name == null
+                    ? 'Сначала откройте пульт проектора или телевизора — кнопка запомнит его.'
+                    : 'Кнопка включает и выключает: $name',
+                style: T.sub,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                _option(Icons.notifications_rounded, 'В шторку', QuickPower.addTile,
+                    'Опустите шторку → «Изменить» (карандаш) → перетащите плитку «Пульт».'),
+                const SizedBox(width: 12),
+                _option(Icons.widgets_rounded, 'Виджет на экран', QuickPower.addWidget,
+                    'Зажмите пустое место на рабочем столе → «Виджеты» → «Пульт».'),
+              ],
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              child: _hint == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Text(_hint!, style: T.sub.copyWith(color: Pal.text)),
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

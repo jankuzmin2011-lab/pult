@@ -263,6 +263,38 @@ void main() {
     await _shot(t, '26_secret');
   });
 
+  scene('28_roulette', (t) async {
+    await _boot(t, devices: [_epson]);
+    await t.scrollUntilVisible(find.text('Рулетка приколов'), 300, scrollable: find.byType(Scrollable).first);
+    await _settle(t, 600);
+    await _shot(t, '28_roulette_banner');
+    await t.tap(find.text('Рулетка приколов'));
+    await _settle(t, 900);
+    await _shot(t, '29_roulette');
+    await t.tap(find.text('Крутить'));
+    await t.pump(const Duration(milliseconds: 1500));
+    await _shot(t, '30_roulette_spin');
+    await t.pump(const Duration(milliseconds: 3200));
+    await _shot(t, '31_roulette_win');
+    await t.pump(const Duration(seconds: 3));
+  });
+
+  scene('32_quick_power', (t) async {
+    await _boot(t, devices: [_epson], tab: 2);
+    await t.scrollUntilVisible(find.text('Питание без приложения'), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Питание без приложения'));
+    await _settle(t, 900);
+    await _shot(t, '32_quick_power');
+  });
+
+  scene('33_secret_reveal', (t) async {
+    await _boot(t, devices: [_epson]);
+    SecretReveal.show(t.element(find.byType(Scaffold).first));
+    await t.pump(const Duration(milliseconds: 1300));
+    await _shot(t, '33_secret_reveal');
+    await t.pump(const Duration(seconds: 2));
+  });
+
   scene('27_white', (t) async {
     await _boot(t, devices: [_epson, _samsung], style: 13, theme: 1);
     await _shot(t, '27_white');

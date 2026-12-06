@@ -72,6 +72,7 @@ void _patchAndroid() {
   f.writeAsStringSync(s);
   _replaceMainActivity();
   _installIcons();
+  _installQuickPower();
   stdout.writeln('Android: OK');
 }
 
@@ -131,6 +132,113 @@ void _replaceMainActivity() {
   if (target.path.endsWith('.java')) target.deleteSync();
   out.writeAsStringSync(code);
   stdout.writeln('MainActivity: ${out.path} ($pkg)');
+  // Остальные Kotlin-файлы (плитка в шторке, виджет) — рядом, в тот же пакет.
+  for (final e in Directory('tool/android').listSync().whereType<File>()) {
+    final name = e.uri.pathSegments.last;
+    if (!name.endsWith('.kt') || name == 'MainActivity.kt') continue;
+    File('${out.parent.path}/$name').writeAsStringSync(e.readAsStringSync().replaceFirst('PACKAGE_NAME', pkg));
+    stdout.writeln('Kotlin: $name');
+  }
+}
+
+/// Плитка «Пульт» в шторке и виджет с кнопкой питания: разметка, картинки, манифест.
+void _installQuickPower() {
+  const res = 'android/app/src/main/res';
+  void put(String path, String text) {
+    final f = File('$res/$path');
+    f.parent.createSync(recursive: true);
+    f.writeAsStringSync(text);
+  }
+
+  put('drawable/pult_tile.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z" />
+</vector>
+''');
+  put('drawable/pult_widget_bg.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="28dp" />
+    <gradient android:angle="270" android:startColor="#FF24252C" android:endColor="#FF0B0B0E" />
+    <stroke android:width="1dp" android:color="#24FFFFFF" />
+</shape>
+''');
+  put('drawable/pult_widget_btn.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FFE5484D" />
+</shape>
+''');
+  put('layout/pult_widget.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pult_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/pult_widget_bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <ImageView
+        android:layout_width="58dp"
+        android:layout_height="58dp"
+        android:background="@drawable/pult_widget_btn"
+        android:contentDescription="Питание"
+        android:padding="15dp"
+        android:src="@drawable/pult_tile" />
+
+    <TextView
+        android:id="@+id/pult_widget_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Пульт"
+        android:textColor="#FFFFFFFF"
+        android:textSize="13sp" />
+</LinearLayout>
+''');
+  put('xml/pult_widget_info.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/pult_widget"
+    android:previewLayout="@layout/pult_widget"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
+''');
+
+  final f = File('android/app/src/main/AndroidManifest.xml');
+  if (!f.existsSync()) return;
+  var s = f.readAsStringSync();
+  if (!s.contains('PowerWidget')) {
+    s = s.replaceFirst(
+        '</application>',
+        '    <receiver android:name=".PowerWidget" android:exported="true" android:label="Пульт: питание">\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+            '            </intent-filter>\n'
+            '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/pult_widget_info" />\n'
+            '        </receiver>\n'
+            '        <service android:name=".PowerTile" android:exported="true" android:label="Пульт"\n'
+            '            android:icon="@drawable/pult_tile"\n'
+            '            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.service.quicksettings.action.QS_TILE" />\n'
+            '            </intent-filter>\n'
+            '        </service>\n'
+            '    </application>');
+    f.writeAsStringSync(s);
+  }
+  stdout.writeln('Шторка и виджет: OK');
 }
 
 void _patchIos() {

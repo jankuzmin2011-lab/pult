@@ -53,7 +53,7 @@ Widget _dpad(_Has has, KeyPress press) {
                             border: Border.all(color: Pal.line, width: 0.8),
                           ),
                           child: Text('OK',
-                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Pal.text, letterSpacing: -0.3)),
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Pal.text, letterSpacing: 0)),
                         ),
                       )
                     : const SizedBox(width: 92, height: 92),

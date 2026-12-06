@@ -182,6 +182,10 @@ class Storage {
   bool get volumeKeys => _prefs.getBool('volKeys') ?? true;
   set volumeKeys(bool v) => _prefs.setBool('volKeys', v);
 
+  /// Секретная вкладка открыта кодом на крестовине.
+  bool get secretUnlocked => _prefs.getBool('secret') ?? false;
+  set secretUnlocked(bool v) => _prefs.setBool('secret', v);
+
   /// Версия оформления: при большом обновлении дизайна один раз включаем новый стиль.
   int get design => _prefs.getInt('design') ?? 0;
   set design(int v) => _prefs.setInt('design', v);

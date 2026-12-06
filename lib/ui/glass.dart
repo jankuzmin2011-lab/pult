@@ -169,6 +169,7 @@ class GlassSegmented extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Pal.fill,
                     borderRadius: BorderRadius.circular(Pal.r(18)),
+                    boxShadow: Pal.dark ? null : const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, 2))],
                   ),
                 ),
               ),
@@ -184,15 +185,17 @@ class GlassSegmented extends StatelessWidget {
                           onChanged(i);
                         },
                         child: Center(
-                          child: Text(
-                            labels[i],
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          // жирность одна и та же — буквы не «прыгают» при переключении
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOut,
                             style: TextStyle(
+                              fontFamily: Pal.mono ? 'monospace' : 'Inter',
                               fontSize: 14.5,
-                              fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                               color: i == index ? Pal.text : Pal.muted,
                             ),
+                            child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
                         ),
                       ),
