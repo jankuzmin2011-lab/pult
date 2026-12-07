@@ -1,0 +1,5 @@
+[01_intro] MissingPluginException(No implementation found for method listen on channel xyz.luan/audioplayers.global/events)
+[01_intro] MissingPluginException(No implementation found for method init on channel xyz.luan/audioplayers.global)
+[34_code_dpad] секрет открыт: true
+[35_code_touchpad] секрет открыт: true
+[36_code_taps] секрет открыт: true
