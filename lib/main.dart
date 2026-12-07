@@ -12,9 +12,18 @@ import 'ui/secret_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Storage.instance.init();
+  migrateSettings();
+  IrBlaster.boost = Storage.instance.irBoost;
+  QuickPower.load();
+  ThemeCtl.apply();
+  runApp(const MyApp());
+}
+
+/// Один раз после большого обновления дизайна: включаем новые настройки по умолчанию.
+void migrateSettings() {
   final st = Storage.instance;
   if (st.design < 13) {
-    // Новый «Премиум»-дизайн: один раз включаем его (другой стиль можно выбрать в «Ещё»).
+    // «Премиум»-дизайн (другой стиль можно выбрать в «Ещё»).
     st.style = 0;
   }
   if (st.design < 17) {
@@ -22,10 +31,6 @@ Future<void> main() async {
     if (st.accent == 0) st.accent = Pal.champagne;
     st.design = 17;
   }
-  IrBlaster.boost = Storage.instance.irBoost;
-  QuickPower.load();
-  ThemeCtl.apply();
-  runApp(const MyApp());
 }
 
 class MyApp extends StatefulWidget {

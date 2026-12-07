@@ -650,9 +650,7 @@ class EmptyStage extends StatelessWidget {
             right: 30,
             top: 26,
             height: 150,
-            child: Center(
-              child: renderImage(context, projector ? 'assets/renders/ust.webp' : 'assets/renders/tv.webp', height: 150),
-            ),
+            child: RenderStage(path: projector ? 'assets/renders/ust.webp' : 'assets/renders/tv.webp', height: 150, reflect: true),
           ),
           Positioned(
             left: 0,
@@ -1068,7 +1066,7 @@ class _MorePageState extends State<MorePage> {
                 _SecretTaps(
                   child: Column(
                     children: [
-                      renderImage(context, 'assets/renders/ust.webp', width: 120),
+                      const SizedBox(width: 130, child: RenderStage(path: 'assets/renders/ust.webp', height: 70)),
                       const SizedBox(height: 8),
                       Text('Пульт 18', style: T.caption),
                     ],

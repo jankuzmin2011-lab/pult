@@ -1540,51 +1540,7 @@ class DeviceStage extends StatelessWidget {
     if (img == null) {
       return SizedBox(height: height, child: Center(child: DeviceIcon(device: device, size: height * 0.6, color: Pal.muted)));
     }
-    Widget w;
-    if (reflect) {
-      final ih = (height * 0.76).floorToDouble();
-      final rh = height - ih;
-      w = SizedBox(
-        height: height,
-        child: Column(
-          children: [
-            SizedBox(height: ih, child: Center(child: renderImage(context, img, height: ih))),
-            SizedBox(
-              height: rh,
-              child: ClipRect(
-                child: OverflowBox(
-                  alignment: Alignment.topCenter,
-                  minHeight: ih,
-                  maxHeight: ih,
-                  child: Transform.translate(
-                    // картинка с прозрачным краем — поднимаем отражение к самому корпусу
-                    offset: Offset(0, -ih * 0.06),
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (r) => LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: const [Color(0x38FFFFFF), Color(0x00FFFFFF)],
-                        stops: [0, (rh / ih).clamp(0.05, 1.0).toDouble()],
-                      ).createShader(r),
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.diagonal3Values(1, -1, 1),
-                        child: renderImage(context, img, height: ih),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      w = SizedBox(height: height, child: Center(child: renderImage(context, img, height: height)));
-    }
-    // отдельный слой: при листании карусели картинка просто сдвигается, не перерисовываясь
-    w = RepaintBoundary(child: w);
+    Widget w = RenderStage(path: img, height: height, reflect: reflect);
     if (hero) {
       w = Hero(
         tag: 'dev-${device.id}',
@@ -1594,4 +1550,120 @@ class DeviceStage extends StatelessWidget {
     }
     return w;
   }
+}
+
+/// Пропорции рендеров: ширина/высота, где низ корпуса и где лежит тень.
+class _RenderInfo {
+  const _RenderInfo(this.aspect, this.bottom, this.cx, this.sw, this.sy, this.sh);
+  final double aspect; // ширина / высота картинки
+  final double bottom; // низ корпуса (доля высоты)
+  final double cx, sw; // центр и ширина тени (доли ширины)
+  final double sy, sh; // центр и высота тени (доли высоты)
+}
+
+const Map<String, _RenderInfo> _renders = {
+  'assets/renders/projector.webp': _RenderInfo(1.801, 0.974, 0.53, 0.80, 0.93, 0.11),
+  'assets/renders/ust.webp': _RenderInfo(1.839, 0.973, 0.53, 0.84, 0.93, 0.11),
+  'assets/renders/tv.webp': _RenderInfo(1.346, 0.976, 0.54, 0.40, 0.975, 0.05),
+};
+
+/// «Витрина»: устройство, мягкая тень под ним и (по желанию) отражение на глянцевом полу.
+class RenderStage extends StatelessWidget {
+  const RenderStage({super.key, required this.path, required this.height, this.reflect = false});
+  final String path;
+  final double height;
+  final bool reflect;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _renders[path] ?? const _RenderInfo(1.7, 0.97, 0.5, 0.8, 0.93, 0.1);
+    return LayoutBuilder(
+      builder: (context, c) {
+        var ih = reflect ? (height * 0.76).floorToDouble() : height;
+        var iw = ih * info.aspect;
+        if (c.maxWidth.isFinite && iw > c.maxWidth) {
+          iw = c.maxWidth;
+          ih = iw / info.aspect;
+        }
+        final yb = info.bottom * ih; // низ корпуса
+        final rh = height - yb; // место под отражение
+        final image = renderImage(context, path, height: ih);
+        return SizedBox(
+          height: height,
+          child: Center(
+            child: SizedBox(
+              width: iw,
+              height: height,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // мягкая контактная тень
+                  Positioned(
+                    left: (info.cx - info.sw / 2) * iw,
+                    width: info.sw * iw,
+                    top: info.sy * ih - info.sh * ih / 2,
+                    height: info.sh * ih,
+                    child: CustomPaint(painter: _ContactShadow(Pal.dark ? 0.55 : 0.28)),
+                  ),
+                  if (reflect && rh > 4)
+                    Positioned(
+                      left: 0,
+                      width: iw,
+                      top: yb,
+                      height: rh,
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (r) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)],
+                        ).createShader(r),
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: Alignment.topCenter,
+                            minHeight: ih,
+                            maxHeight: ih,
+                            minWidth: iw,
+                            maxWidth: iw,
+                            child: Transform.translate(
+                              // зеркальная копия начинается ровно от низа корпуса
+                              offset: Offset(0, -(1 - info.bottom) * ih),
+                              child: Transform(
+                                alignment: Alignment.center,
+                                transform: Matrix4.diagonal3Values(1, -1, 1),
+                                child: image,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Positioned(left: 0, top: 0, width: iw, height: ih, child: image),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ContactShadow extends CustomPainter {
+  _ContactShadow(this.strength);
+  final double strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.drawOval(
+      r.deflate(size.height * 0.18),
+      Paint()
+        ..color = Color.fromRGBO(0, 0, 0, strength)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.height * 0.32),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ContactShadow old) => old.strength != strength;
 }

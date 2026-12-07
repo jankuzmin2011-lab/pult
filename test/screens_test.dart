@@ -92,6 +92,7 @@ Future<void> _boot(
   });
   NavState.tab = tab;
   NavState.moreScroll = 0;
+  migrateSettings();
   ThemeCtl.apply();
   await t.pumpWidget(const MyApp());
   await _settle(t);
