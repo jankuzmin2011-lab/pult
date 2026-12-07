@@ -464,18 +464,27 @@ class _EmptyHero extends StatelessWidget {
 
 /// Карточка устройства как банковская карта, со стеклянными кнопками.
 class HeroCard extends StatelessWidget {
-  const HeroCard({super.key, required this.device, required this.onOpen, required this.onMenu, this.offset = 0});
+  const HeroCard(
+      {super.key, required this.device, required this.onOpen, required this.onMenu, this.page, this.index = 0});
   final Device device;
   final VoidCallback onOpen;
   final VoidCallback onMenu;
 
-  /// Сдвиг страницы в карусели (−1…1) — для эффекта глубины.
-  final double offset;
+  /// Карусель, в которой лежит карточка: при листании двигается только картинка
+  /// (вся карточка не перестраивается — меньше работы на каждый кадр).
+  final PageController? page;
+  final int index;
+
+  double _offset() {
+    final p = page;
+    if (p == null || !p.hasClients || !p.position.haveDimensions) return 0;
+    return ((p.page ?? index.toDouble()) - index).clamp(-1.0, 1.0).toDouble();
+  }
 
   @override
   Widget build(BuildContext context) {
     final d = device;
-    final o = offset.clamp(-1.0, 1.0).toDouble();
+    final stage = DeviceStage(device: d, height: 166, reflect: true);
     return Pressable(
       onTap: onOpen,
       onLongPress: onMenu,
@@ -506,19 +515,37 @@ class HeroCard extends StatelessWidget {
                 ),
               ),
             ),
-            // само устройство (при листании чуть отстаёт — ощущение глубины)
+            // тонкая светлая грань сверху — как фаска на металлическом корпусе
+            const Positioned(
+              top: 0,
+              left: 28,
+              right: 28,
+              height: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0x00FFFFFF), Color(0x2EFFFFFF), Color(0x00FFFFFF)]),
+                ),
+              ),
+            ),
+            // само устройство с отражением (при листании чуть отстаёт — ощущение глубины)
             Positioned(
               left: 20,
               right: 20,
-              top: 60,
-              height: 152,
-              child: Transform.translate(
-                offset: Offset(-o * 60, 0),
-                child: Opacity(
-                  opacity: (1 - o.abs() * 0.5).clamp(0.0, 1.0).toDouble(),
-                  child: DeviceStage(device: d, height: 152),
-                ),
-              ),
+              top: 54,
+              height: 166,
+              child: page == null
+                  ? stage
+                  : AnimatedBuilder(
+                      animation: page!,
+                      child: stage,
+                      builder: (context, child) {
+                        final o = _offset();
+                        return Transform.translate(
+                          offset: Offset(-o * 60, 0),
+                          child: Opacity(opacity: (1 - o.abs() * 0.5).clamp(0.0, 1.0).toDouble(), child: child),
+                        );
+                      },
+                    ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 10, 0),
@@ -624,7 +651,7 @@ class EmptyStage extends StatelessWidget {
             top: 26,
             height: 150,
             child: Center(
-              child: renderImage(context, projector ? 'assets/renders/ust.png' : 'assets/renders/tv.png', height: 150),
+              child: renderImage(context, projector ? 'assets/renders/ust.webp' : 'assets/renders/tv.webp', height: 150),
             ),
           ),
           Positioned(
@@ -701,27 +728,41 @@ class _QuickActionsState extends State<QuickActions> {
     }
   }
 
-  Widget _btn(IconData icon, String label, VoidCallback onTap, {Color? tint}) {
+  Widget _btn(IconData icon, String label, VoidCallback onTap, {Color? tint, bool ring = false}) {
+    final shape = GlassShape(
+      oval: true,
+      width: 48,
+      height: 48,
+      tint: tint,
+      dark: true,
+      child: Center(child: Icon(icon, color: Colors.white, size: 22)),
+    );
     return Pressable(
       onTap: onTap,
-      scale: 0.88,
+      scale: 0.96,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GlassShape(
-            oval: true,
-            width: 48,
-            height: 48,
-            tint: tint,
-            dark: true,
-            child: Center(child: Icon(icon, color: Colors.white, size: 22)),
+          // главная кнопка (питание) — с тонким кольцом цвета акцента;
+          // у остальных такое же место, но без кольца — всё ровно в линию
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: Pal.roundButtons ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: Pal.roundButtons ? null : BorderRadius.circular(Pal.r(16)),
+              border: Border.all(
+                color: ring && Pal.strict ? Pal.accentLight.withAlpha(Pal.dark ? 170 : 255) : const Color(0x00000000),
+                width: 1,
+              ),
+            ),
+            child: shape,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, color: Color(0xCCFFFFFF), fontWeight: FontWeight.w500)),
+              style: const TextStyle(fontSize: 11, color: Color(0xB3FFFFFF), fontWeight: FontWeight.w500, letterSpacing: 0.2)),
         ],
       ),
     );
@@ -741,7 +782,7 @@ class _QuickActionsState extends State<QuickActions> {
     } else if (dev.isProjector) {
       keys = [
         _btn(Icons.power_settings_new_rounded, 'Питание', () => _key(RKey.power, 'Питание'),
-            tint: Pal.strict ? null : const Color(0x99FF453A)),
+            tint: Pal.strict ? null : const Color(0x99FF453A), ring: true),
         _btn(Icons.ac_unit_rounded, 'Стоп-кадр', () => _key(RKey.freeze, 'Стоп-кадр')),
         _btn(Icons.visibility_off_rounded, 'Скрыть', () => _key(RKey.blank, 'Скрыть экран')),
         _btn(Icons.gamepad_rounded, 'Пульт', widget.onOpen),
@@ -749,7 +790,7 @@ class _QuickActionsState extends State<QuickActions> {
     } else {
       keys = [
         _btn(Icons.power_settings_new_rounded, 'Питание', () => _key(RKey.power, 'Питание'),
-            tint: Pal.strict ? null : const Color(0x99FF453A)),
+            tint: Pal.strict ? null : const Color(0x99FF453A), ring: true),
         _btn(Icons.volume_down_rounded, 'Тише', () => _key(RKey.volDown, 'Тише')),
         _btn(Icons.volume_up_rounded, 'Громче', () => _key(RKey.volUp, 'Громче')),
         _btn(Icons.gamepad_rounded, 'Пульт', widget.onOpen),
@@ -863,7 +904,10 @@ class _MorePageState extends State<MorePage> {
       chevron: false,
       trailing: Switch(
         value: value,
-        activeTrackColor: Pal.green,
+        activeTrackColor: Pal.strict ? Pal.accentLight : Pal.green,
+        thumbColor: Pal.strict
+            ? WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? Pal.on(Pal.accentLight) : null)
+            : null,
         onChanged: (v) {
           Haptics.select();
           onChanged(v);
@@ -1024,9 +1068,9 @@ class _MorePageState extends State<MorePage> {
                 _SecretTaps(
                   child: Column(
                     children: [
-                      renderImage(context, 'assets/renders/ust.png', width: 120),
+                      renderImage(context, 'assets/renders/ust.webp', width: 120),
                       const SizedBox(height: 8),
-                      Text('Пульт 17', style: T.caption),
+                      Text('Пульт 18', style: T.caption),
                     ],
                   ),
                 ),
@@ -1131,7 +1175,7 @@ class _AccentPicker extends StatelessWidget {
     final neutral = Pal.dark ? const Color(0xFFF5F5F7) : const Color(0xFF111114);
     return Row(
       children: [
-        for (var i = 0; i < Pal.accents.length; i++)
+        for (final i in Pal.accentOrder)
           Expanded(
             child: Center(
               child: Pressable(
@@ -1149,12 +1193,20 @@ class _AccentPicker extends StatelessWidget {
               ),
               child: Container(
                 decoration: BoxDecoration(
-                  color: i == 0 ? neutral : Pal.accents[i],
+                  color: i == Pal.champagne ? null : (i == 0 ? neutral : Pal.accents[i]),
+                  gradient: i == Pal.champagne
+                      ? const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFEBDDB9), Color(0xFFB89A5E), Color(0xFFD9C394)],
+                        )
+                      : null,
                   shape: Pal.roundButtons ? BoxShape.circle : BoxShape.rectangle,
                   borderRadius: Pal.roundButtons ? null : BorderRadius.circular(Pal.r(26)),
                 ),
                 child: i == value
-                    ? Icon(Icons.check_rounded, size: 18, color: Pal.on(i == 0 ? neutral : Pal.accents[i]))
+                    ? Icon(Icons.check_rounded,
+                        size: 18, color: i == Pal.champagne ? const Color(0xFF1A1A1A) : Pal.on(i == 0 ? neutral : Pal.accents[i]))
                     : null,
               ),
             ),

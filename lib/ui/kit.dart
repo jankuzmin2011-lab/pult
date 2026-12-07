@@ -74,9 +74,24 @@ class Pal {
     Color(0xFFBF5AF2),
     Color(0xFFFF375F),
     Color(0xFF64D2FF),
+    Color(0xFFD4BC8C),
   ];
-  static const List<String> accentNames = ['Нейтральный', 'Синий', 'Зелёный', 'Оранжевый', 'Фиолетовый', 'Розовый', 'Голубой'];
-  static Color? get _acc => accentIdx > 0 && accentIdx < accents.length ? accents[accentIdx] : null;
+  static const List<String> accentNames = [
+    'Нейтральный', 'Синий', 'Зелёный', 'Оранжевый', 'Фиолетовый', 'Розовый', 'Голубой', 'Шампань',
+  ];
+
+  /// Порядок в настройках: «Шампань» (благородное золото) первой.
+  static const List<int> accentOrder = [7, 0, 1, 6, 2, 3, 4, 5];
+
+  /// Индекс «Шампани»: подсвечивает только выбранное, кнопки остаются строгими.
+  static const int champagne = 7;
+
+  static Color? get _acc {
+    if (accentIdx == champagne) return dark ? const Color(0xFFD4BC8C) : const Color(0xFF8A6A2C);
+    return accentIdx > 0 && accentIdx < accents.length ? accents[accentIdx] : null;
+  }
+
+  static Color? get _accBrand => accentIdx == champagne ? null : _acc;
 
   static Color _p(int darkC, int lightC, int hackC) => Color(hacker ? hackC : (dark ? darkC : lightC));
 
@@ -101,7 +116,7 @@ class Pal {
   static Color get accentLight => def?.accent ?? (hacker ? const Color(0xFF39FF88) : (_acc ?? _p(0xFFF5F5F7, 0xFF111114, 0xFF39FF88)));
 
   /// Главные кнопки: жёлтые (на жёлтых обоях — чёрные, у хакера — зелёные).
-  static Color get brand => def?.brand ?? (hacker ? const Color(0xFF39FF88) : (_acc ?? _p(0xFFF5F5F7, 0xFF111114, 0xFF39FF88)));
+  static Color get brand => def?.brand ?? (hacker ? const Color(0xFF39FF88) : (_accBrand ?? _p(0xFFF5F5F7, 0xFF111114, 0xFF39FF88)));
 
   /// Цвета плиток приколов.
   static const List<Color> tiles = [
@@ -914,19 +929,31 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Строгая подпись раздела: маленькие буквы с разрядкой, как в дорогих приложениях.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 26, 4, 10),
+      padding: const EdgeInsets.fromLTRB(6, 30, 4, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Expanded(child: Text(cleanTitle(text), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.title.copyWith(fontSize: 20))),
+          Expanded(
+            child: Text(cleanTitle(text).toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: Pal.mono ? 'monospace' : null,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: Pal.mono ? 0.5 : 1.8,
+                  color: Pal.muted,
+                )),
+          ),
           if (action != null)
             GestureDetector(
               onTap: () {
                 Haptics.select();
                 onAction?.call();
               },
-              child: Text(action!, maxLines: 1, style: TextStyle(color: Pal.accentLight, fontSize: 15, fontWeight: FontWeight.w500)),
+              child: Text(action!, maxLines: 1, style: TextStyle(color: Pal.accentLight, fontSize: 13.5, fontWeight: FontWeight.w500)),
             ),
         ],
       ),
@@ -1488,33 +1515,80 @@ String? deviceRender(Device d) {
   if (d.type == DeviceType.phone || d.type == DeviceType.bt) return null;
   if (d.isProjector) {
     final b = '${d.extra['brand'] ?? ''} ${d.name}'.toLowerCase();
-    if (d.type == DeviceType.epson || b.contains('epson')) return 'assets/renders/ust.png';
-    return 'assets/renders/projector.png';
+    if (d.type == DeviceType.epson || b.contains('epson')) return 'assets/renders/ust.webp';
+    return 'assets/renders/projector.webp';
   }
-  return 'assets/renders/tv.png';
+  return 'assets/renders/tv.webp';
 }
 
 /// Картинка устройства: парит, вспыхивает при отправке сигнала и плавно
 /// «перелетает» между экранами (Hero).
 class DeviceStage extends StatelessWidget {
-  const DeviceStage({super.key, required this.device, this.height = 150, this.hero = false, this.float = true});
+  const DeviceStage(
+      {super.key, required this.device, this.height = 150, this.hero = false, this.float = true, this.reflect = false});
   final Device device;
   final double height;
   final bool hero;
   final bool float;
 
+  /// Отражение под устройством, как на глянцевой витрине.
+  final bool reflect;
+
   @override
   Widget build(BuildContext context) {
     final img = deviceRender(device);
-    Widget w = img == null
-        ? Center(child: DeviceIcon(device: device, size: height * 0.6, color: Pal.muted))
-        : renderImage(context, img, height: height);
-    if (float) w = Floating(child: w);
-    w = SignalGlow(child: SizedBox(height: height, child: Center(child: w)));
+    if (img == null) {
+      return SizedBox(height: height, child: Center(child: DeviceIcon(device: device, size: height * 0.6, color: Pal.muted)));
+    }
+    Widget w;
+    if (reflect) {
+      final ih = (height * 0.76).floorToDouble();
+      final rh = height - ih;
+      w = SizedBox(
+        height: height,
+        child: Column(
+          children: [
+            SizedBox(height: ih, child: Center(child: renderImage(context, img, height: ih))),
+            SizedBox(
+              height: rh,
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  minHeight: ih,
+                  maxHeight: ih,
+                  child: Transform.translate(
+                    // картинка с прозрачным краем — поднимаем отражение к самому корпусу
+                    offset: Offset(0, -ih * 0.06),
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (r) => LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: const [Color(0x38FFFFFF), Color(0x00FFFFFF)],
+                        stops: [0, (rh / ih).clamp(0.05, 1.0).toDouble()],
+                      ).createShader(r),
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.diagonal3Values(1, -1, 1),
+                        child: renderImage(context, img, height: ih),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      w = SizedBox(height: height, child: Center(child: renderImage(context, img, height: height)));
+    }
+    // отдельный слой: при листании карусели картинка просто сдвигается, не перерисовываясь
+    w = RepaintBoundary(child: w);
     if (hero) {
       w = Hero(
         tag: 'dev-${device.id}',
-        flightShuttleBuilder: (_, a, __, ___, ____) => img == null ? const SizedBox() : Image.asset(img, fit: BoxFit.contain),
+        flightShuttleBuilder: (_, a, __, ___, ____) => Image.asset(img, fit: BoxFit.contain),
         child: w,
       );
     }

@@ -122,7 +122,7 @@ class IrSetupCard extends StatelessWidget {
           decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(Pal.r(20))),
           child: Row(
             children: [
-              Image.asset('assets/renders/projector.png', width: 52, height: 40),
+              Image.asset('assets/renders/projector.webp', width: 52, height: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Text('Настроить пульт · 10 секунд',

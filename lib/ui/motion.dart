@@ -358,7 +358,8 @@ class _IntroSplashState extends State<IntroSplash> with SingleTickerProviderStat
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                             letterSpacing: 7 + 3 * (1 - text),
-                            color: Colors.white,
+                            // «Шампань» — благородное золото на чёрном
+                            color: Pal.accentIdx == Pal.champagne ? const Color(0xFFD4BC8C) : Colors.white,
                           ),
                         ),
                       ),

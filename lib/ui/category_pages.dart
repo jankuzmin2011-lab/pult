@@ -159,7 +159,8 @@ class _CategoryPageState extends State<CategoryPage> {
   void initState() {
     super.initState();
     Storage.instance.rev.addListener(_changed);
-    NetScan.instance.scan();
+    // Проекторы управляются по ИК — сеть сканируем только на вкладке ТВ.
+    if (widget.cat != Cat.projector) NetScan.instance.scan();
   }
 
   void _changed() {
@@ -391,21 +392,13 @@ class _CategoryPageState extends State<CategoryPage> {
             itemBuilder: (context, i) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 5),
               child: Appear(
-                child: AnimatedBuilder(
-                  animation: _cards,
-                  builder: (context, _) {
-                    var o = 0.0;
-                    if (_cards.hasClients && _cards.position.haveDimensions) {
-                      o = (_cards.page ?? _page.toDouble()) - i;
-                    }
-                    return HeroCard(
-                      key: ValueKey(list[i].id),
-                      device: list[i],
-                      offset: o,
-                      onOpen: () => openDevice(context, list[i]),
-                      onMenu: () => deviceMenu(context, list[i]),
-                    );
-                  },
+                child: HeroCard(
+                  key: ValueKey(list[i].id),
+                  device: list[i],
+                  page: _cards,
+                  index: i,
+                  onOpen: () => openDevice(context, list[i]),
+                  onMenu: () => deviceMenu(context, list[i]),
                 ),
               ),
             ),

@@ -352,7 +352,7 @@ void main() {
   scene('36_code_taps', (t) async {
     await _boot(t, devices: [_epson], tab: 2);
     await _scroll(t, 1600);
-    final img = find.text('Пульт 17');
+    final img = find.text('Пульт 18');
     for (var i = 0; i < 7; i++) {
       await t.tap(img);
       await t.pump(const Duration(milliseconds: 150));

@@ -138,14 +138,26 @@ class IrDatabase {
   IrDatabase._();
   static Map<String, dynamic>? _data;
 
-  static Future<Map<String, dynamic>> _load() async {
+  static Future<Map<String, dynamic>>? _loading;
+
+  /// База (~570 КБ) разбирается в фоновом потоке — интерфейс не подтормаживает.
+  static Future<Map<String, dynamic>> _load() {
     final cached = _data;
-    if (cached != null) return cached;
-    final text = await rootBundle.loadString('assets/irdb.json');
-    final d = jsonDecode(text) as Map<String, dynamic>;
-    _data = d;
-    return d;
+    if (cached != null) return Future.value(cached);
+    return _loading ??= () async {
+      final text = await rootBundle.loadString('assets/irdb.json');
+      Map<String, dynamic> d;
+      try {
+        d = await compute(_decodeDb, text);
+      } catch (_) {
+        d = _decodeDb(text);
+      }
+      _data = d;
+      return d;
+    }();
   }
+
+  static Map<String, dynamic> _decodeDb(String text) => jsonDecode(text) as Map<String, dynamic>;
 
   /// Марки: kind = 'tv' или 'projector'.
   static Future<List<String>> brands(String kind) async {

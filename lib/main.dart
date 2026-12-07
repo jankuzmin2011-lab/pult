@@ -12,10 +12,15 @@ import 'ui/secret_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Storage.instance.init();
-  if (Storage.instance.design < 13) {
+  final st = Storage.instance;
+  if (st.design < 13) {
     // Новый «Премиум»-дизайн: один раз включаем его (другой стиль можно выбрать в «Ещё»).
-    Storage.instance.style = 0;
-    Storage.instance.design = 13;
+    st.style = 0;
+  }
+  if (st.design < 17) {
+    // Строгий «элитный» вид: акцент «Шампань», если цвет ещё не выбирали.
+    if (st.accent == 0) st.accent = Pal.champagne;
+    st.design = 17;
   }
   IrBlaster.boost = Storage.instance.irBoost;
   QuickPower.load();
