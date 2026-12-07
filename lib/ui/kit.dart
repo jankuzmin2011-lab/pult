@@ -60,6 +60,9 @@ class Pal {
     }
   }
 
+  /// Строгие стили (Премиум, Строгий, Белый): всё одного цвета, без цветных подложек.
+  static bool get strict => !hacker && (style <= 1 || style == 13);
+
   /// Круглые кнопки остаются круглыми только в «круглой» и «обычной» форме.
   static bool get roundButtons => shape <= 1;
 
@@ -94,7 +97,8 @@ class Pal {
   static Color get faint => def?.faint ?? (yellowWall ? const Color(0xFFB9A56C) : _p(0xFF55555E, 0xFFB0B0B6, 0xFF2D6B43));
 
   /// Цвет ссылок и выбранного.
-  static Color get accentLight => def?.accent ?? (hacker ? const Color(0xFF39FF88) : (_acc ?? _p(0xFF5AA9FF, 0xFF0A6CFF, 0xFF39FF88)));
+  /// Акцент по умолчанию — нейтральный (белый/чёрный): строго, без лишнего цвета.
+  static Color get accentLight => def?.accent ?? (hacker ? const Color(0xFF39FF88) : (_acc ?? _p(0xFFF5F5F7, 0xFF111114, 0xFF39FF88)));
 
   /// Главные кнопки: жёлтые (на жёлтых обоях — чёрные, у хакера — зелёные).
   static Color get brand => def?.brand ?? (hacker ? const Color(0xFF39FF88) : (_acc ?? _p(0xFFF5F5F7, 0xFF111114, 0xFF39FF88)));
@@ -194,9 +198,9 @@ class T {
   static String get _display => Pal.mono ? 'monospace' : 'InterDisplay';
 
   static TextStyle get large => TextStyle(
-      fontFamily: _display, fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 0, height: 1.15, color: Pal.text);
+      fontFamily: _display, fontSize: 32, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.15, color: Pal.text);
   static TextStyle get title => TextStyle(
-      fontFamily: _display, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.1, height: 1.2, color: Pal.text);
+      fontFamily: _display, fontSize: 21, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.2, color: Pal.text);
   static TextStyle get headline => TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.25, color: Pal.text);
   static TextStyle get body => TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, height: 1.25, color: Pal.text);
   static TextStyle get sub => TextStyle(fontSize: 13.5, letterSpacing: 0.05, color: Pal.muted, height: 1.35);
@@ -312,6 +316,19 @@ IconData? emojiIcon(String? e) => e == null ? null : _emojiIcons[e];
 
 /// Убирает эмодзи в начале заголовка («✨ Найдено» → «Найдено»).
 String cleanTitle(String s) => s.replaceFirst(RegExp(r'^[^\p{L}\p{N}«"(]+', unicode: true), '');
+
+/// Открыть секретную вкладку (секретный код или 7 нажатий в «Ещё»).
+void unlockSecret(BuildContext context) {
+  if (Pal.ultra) {
+    Hud.show(context, icon: Icons.lock_open_rounded, text: 'Секретная вкладка уже открыта');
+    return;
+  }
+  Storage.instance.secretUnlocked = true;
+  Pal.secret = true;
+  NavState.unlock.value++;
+  Haptics.success();
+  SecretReveal.show(context);
+}
 
 /// Текст без эмодзи (в сообщениях они выглядят «мультяшно»).
 String noEmoji(String s) => s
@@ -605,11 +622,17 @@ class _PressableState extends State<Pressable> {
               Haptics.medium();
               widget.onLongPress!();
             },
-      child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: Duration(milliseconds: _down ? 90 : 260),
-        curve: _down ? Curves.easeOut : Curves.easeOutBack,
-        child: widget.child,
+      // Строгий отклик: лёгкое затемнение и едва заметное уменьшение, без пружины.
+      child: AnimatedOpacity(
+        opacity: _down ? 0.72 : 1,
+        duration: Duration(milliseconds: _down ? 70 : 220),
+        curve: Curves.easeOut,
+        child: AnimatedScale(
+          scale: _down ? math.max(widget.scale, 0.96) : 1,
+          duration: Duration(milliseconds: _down ? 90 : 240),
+          curve: _down ? Curves.easeOut : kEase,
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -684,7 +707,8 @@ class IconBadge extends StatelessWidget {
     if (child != null) {
       inner = child!;
     } else if (ic != null) {
-      inner = Icon(ic, color: color, size: size * 0.5);
+      // строгий вид: иконки одного цвета; красный — только для «опасных» действий
+      inner = Icon(ic, color: color == Pal.red ? Pal.red : Pal.text.withAlpha(225), size: size * 0.48);
     } else {
       inner = Text(emoji ?? '', style: TextStyle(fontSize: size * 0.48));
     }
@@ -693,8 +717,9 @@ class IconBadge extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: ic != null || child != null ? color.withAlpha(40) : Pal.surface3,
-        shape: BoxShape.circle,
+        color: Pal.fill,
+        shape: Pal.roundButtons ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: Pal.roundButtons ? null : BorderRadius.circular(Pal.r(size * 0.3)),
       ),
       child: inner,
     );
@@ -948,7 +973,9 @@ class KeyBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final f = fg ?? (color != null ? Pal.on(color!) : Pal.text);
+    // В строгих стилях кнопка не заливается цветом: цветной только значок.
+    final strictColor = Pal.strict && color != null && fg == null;
+    final f = fg ?? (strictColor ? color! : (color != null ? Pal.on(color!) : Pal.text));
     final inner = text != null
         ? Padding(
             padding: EdgeInsets.symmetric(horizontal: size * 0.12),
@@ -958,13 +985,13 @@ class KeyBtn extends StatelessWidget {
             ),
           )
         : Icon(icon, color: f, size: size * 0.4);
-    final c = color;
+    final c = strictColor ? null : color;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Pressable(
           onTap: onTap,
-          scale: 0.88,
+          scale: 0.96,
           child: GlassShape(
             oval: true,
             width: size,
@@ -1002,12 +1029,14 @@ class ControlTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ic = icon ?? emojiIcon(emoji);
-    final c = color;
+    // строгие стили: плитка не заливается цветом, цветной только значок
+    final strictColor = Pal.strict && color != null;
+    final c = strictColor ? null : color;
     return Pressable(
       onTap: onTap,
-      scale: 0.94,
+      scale: 0.97,
       child: GlassShape(
-        radius: 22,
+        radius: 20,
         height: height,
         tint: c?.withAlpha(120),
         child: Padding(
@@ -1017,14 +1046,14 @@ class ControlTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               if (ic != null)
-                Icon(ic, color: c != null ? Pal.on(c) : Pal.text, size: 22)
+                Icon(ic, color: strictColor ? color : (c != null ? Pal.on(c) : Pal.text), size: 22)
               else
                 Text(emoji ?? '', style: const TextStyle(fontSize: 20)),
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600, color: c != null ? Pal.on(c) : Pal.text, letterSpacing: 0)),
+                      fontSize: 14, fontWeight: FontWeight.w500, color: c != null ? Pal.on(c) : Pal.text, letterSpacing: 0)),
             ],
           ),
         ),
@@ -1380,35 +1409,39 @@ class FunTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = Pal.accentLight;
+    final strict = Pal.strict;
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
-      scale: 0.93,
+      scale: 0.97,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 10, 11),
         decoration: BoxDecoration(
-          color: Color.alphaBlend(a.withAlpha(14), Pal.surface),
-          borderRadius: BorderRadius.circular(Pal.r(Pal.mono ? 12 : 20)),
-          border: Border.all(color: a.withAlpha(60), width: 0.8),
+          color: strict ? Pal.surface : Color.alphaBlend(a.withAlpha(14), Pal.surface),
+          borderRadius: BorderRadius.circular(Pal.r(Pal.mono ? 12 : 18)),
+          border: Border.all(color: strict ? Pal.line : a.withAlpha(60), width: 0.7),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: a.withAlpha(34), borderRadius: BorderRadius.circular(Pal.r(Pal.mono ? 6 : 11))),
-              child: Icon(funIcon(emoji), color: a, size: 20),
-            ),
+            strict
+                ? Icon(funIcon(emoji), color: Pal.text.withAlpha(215), size: 22)
+                : Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration:
+                        BoxDecoration(color: a.withAlpha(34), borderRadius: BorderRadius.circular(Pal.r(Pal.mono ? 6 : 11))),
+                    child: Icon(funIcon(emoji), color: a, size: 20),
+                  ),
             AutoText(label,
                 maxLines: 2,
                 style: TextStyle(
                   color: Pal.text,
-                  fontWeight: FontWeight.w600,
-                  fontSize: Pal.mono ? 11.5 : 12.5,
-                  height: 1.18,
+                  fontWeight: FontWeight.w500,
+                  fontSize: Pal.mono ? 11.5 : 13,
+                  height: 1.2,
                   letterSpacing: 0,
                   fontFamily: Pal.mono ? 'monospace' : null,
                 )),

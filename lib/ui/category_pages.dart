@@ -534,11 +534,11 @@ class _BrandTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       onTap: onTap,
-      scale: 0.94,
+      scale: 0.97,
       child: Container(
         decoration: BoxDecoration(
           color: Pal.surface,
-          borderRadius: BorderRadius.circular(Pal.r(20)),
+          borderRadius: BorderRadius.circular(Pal.r(18)),
           border: Border.all(color: Pal.line, width: 0.7),
         ),
         padding: const EdgeInsets.all(8),
@@ -551,19 +551,19 @@ class _BrandTile extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, color: Pal.text, size: 20),
+                    Icon(icon, color: Pal.text.withAlpha(215), size: 18),
                     const SizedBox(width: 6),
-                    Text(name, maxLines: 1, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Pal.text)),
+                    Text(name, maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Pal.text)),
                   ],
                 ),
               )
             else
               FittedBox(
                 fit: BoxFit.scaleDown,
+                // строгая «каталожная» надпись: тонко, с разрядкой
                 child: Text(name.toUpperCase(),
                     maxLines: 1,
-                    style: TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w800, color: Pal.text, letterSpacing: 0.6, fontFamily: 'InterDisplay')),
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Pal.text, letterSpacing: 2.2)),
               ),
           ],
         ),

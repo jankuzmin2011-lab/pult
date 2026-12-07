@@ -11,6 +11,7 @@ import 'package:home_remote/main.dart';
 import 'package:home_remote/models.dart';
 import 'package:home_remote/ir/ir.dart';
 import 'package:home_remote/ui/kit.dart';
+import 'package:home_remote/ui/touchpad.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final List<String> _report = <String>[];
@@ -272,10 +273,10 @@ void main() {
 
   scene('28_roulette', (t) async {
     await _boot(t, devices: [_epson]);
-    await t.scrollUntilVisible(find.text('Рулетка приколов'), 300, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(find.text('Случайный прикол'), 300, scrollable: find.byType(Scrollable).first);
     await _settle(t, 600);
     await _shot(t, '28_roulette_banner');
-    await t.tap(find.text('Рулетка приколов'));
+    await t.tap(find.text('Случайный прикол'));
     await _settle(t, 900);
     await _shot(t, '29_roulette');
     await t.tap(find.text('Крутить'));
@@ -300,6 +301,65 @@ void main() {
     await _play(t, 1300);
     await _shot(t, '33_secret_reveal');
     await t.pump(const Duration(seconds: 2));
+  });
+
+  scene('34_code_dpad', (t) async {
+    await _boot(t, devices: [_samsung], tab: 1);
+    await _openCard(t, 'Samsung');
+    const seq = [
+      Icons.keyboard_arrow_up_rounded,
+      Icons.keyboard_arrow_up_rounded,
+      Icons.keyboard_arrow_down_rounded,
+      Icons.keyboard_arrow_down_rounded,
+      Icons.keyboard_arrow_left_rounded,
+      Icons.keyboard_arrow_right_rounded,
+      Icons.keyboard_arrow_left_rounded,
+      Icons.keyboard_arrow_right_rounded,
+    ];
+    for (final i in seq) {
+      await t.tap(find.byIcon(i).first);
+      await t.pump(const Duration(milliseconds: 250));
+    }
+    await _play(t, 500);
+    _report.add('[34_code_dpad] секрет открыт: ${Pal.secret}');
+    await _shot(t, '34_code_dpad');
+  });
+
+  scene('35_code_touchpad', (t) async {
+    await _boot(t, devices: [_samsung], tab: 1);
+    await _openCard(t, 'Samsung');
+    await _tapText(t, 'Тачпад');
+    final pad = t.getCenter(find.byType(TouchPad));
+    const moves = [
+      Offset(0, -140),
+      Offset(0, -140),
+      Offset(0, 140),
+      Offset(0, 140),
+      Offset(-140, 0),
+      Offset(140, 0),
+      Offset(-140, 0),
+      Offset(140, 0),
+    ];
+    for (final m in moves) {
+      await t.dragFrom(pad - m / 2, m);
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    await _play(t, 500);
+    _report.add('[35_code_touchpad] секрет открыт: ${Pal.secret}');
+    await _shot(t, '35_code_touchpad');
+  });
+
+  scene('36_code_taps', (t) async {
+    await _boot(t, devices: [_epson], tab: 2);
+    await _scroll(t, 1600);
+    final img = find.text('Пульт 17');
+    for (var i = 0; i < 7; i++) {
+      await t.tap(img);
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await _play(t, 500);
+    _report.add('[36_code_taps] секрет открыт: ${Pal.secret}');
+    await _shot(t, '36_code_taps');
   });
 
   scene('27_white', (t) async {

@@ -26,89 +26,42 @@ class RouletteBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = Pal.accentLight;
     return Pressable(
       onTap: onTap,
-      scale: 0.97,
+      scale: 0.98,
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Pal.r(22)),
-          gradient: LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [Color.alphaBlend(a.withAlpha(40), Pal.surface), Pal.surface],
-          ),
-          border: Border.all(color: a.withAlpha(90), width: 0.9),
+          color: Pal.surface,
+          borderRadius: BorderRadius.circular(Pal.r(20)),
+          border: Border.all(color: Pal.line, width: 0.7),
         ),
         child: Row(
           children: [
-            const _MiniWheel(),
+            Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Pal.fill,
+                shape: Pal.roundButtons ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: Pal.roundButtons ? null : BorderRadius.circular(Pal.r(12)),
+              ),
+              child: Icon(Icons.shuffle_rounded, color: Pal.text, size: 21),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Рулетка приколов', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.headline),
+                  Text('Случайный прикол', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.headline),
                   const SizedBox(height: 2),
-                  Text('Крутите — выпавший прикол запустится сам',
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: T.sub),
+                  Text('Колесо выберет и запустит сам', maxLines: 2, overflow: TextOverflow.ellipsis, style: T.sub),
                 ],
               ),
             ),
             Icon(Icons.chevron_right_rounded, color: Pal.faint),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Маленькое колесо на баннере (медленно вращается).
-class _MiniWheel extends StatefulWidget {
-  const _MiniWheel();
-
-  @override
-  State<_MiniWheel> createState() => _MiniWheelState();
-}
-
-class _MiniWheelState extends State<_MiniWheel> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 9));
-
-  @override
-  void initState() {
-    super.initState();
-    if (Pal.motion != 2) _c.repeat();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: SizedBox(
-        width: 46,
-        height: 46,
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) => CustomPaint(
-            painter: _WheelPainter(
-              angle: _c.value * 2 * math.pi,
-              icons: const [],
-              count: 8,
-              accent: Pal.accentLight,
-              base: Pal.surface2,
-              ink: Pal.text,
-              win: -1,
-              glow: 0,
-              bulbs: false,
-              bulbPhase: 0,
-            ),
-          ),
         ),
       ),
     );
@@ -130,7 +83,7 @@ class _RouletteState extends State<_Roulette> with TickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 4300))
     ..addListener(_tick)
     ..addStatusListener(_status);
-  late final AnimationController _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final AnimationController _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
 
   double _from = 0;
   double _to = 0;
@@ -161,7 +114,7 @@ class _RouletteState extends State<_Roulette> with TickerProviderStateMixin {
     if (st != AnimationStatus.completed) return;
     setState(() => _win = _segAt(_angle));
     Haptics.success();
-    _glow.repeat(reverse: true);
+    _glow.forward(from: 0);
     Future<void>.delayed(const Duration(milliseconds: 1300), () {
       if (!mounted || _launched) return;
       _launched = true;
@@ -211,23 +164,22 @@ class _RouletteState extends State<_Roulette> with TickerProviderStateMixin {
               decoration: BoxDecoration(color: Pal.faint, borderRadius: BorderRadius.circular(3)),
             ),
             const SizedBox(height: 16),
-            Text('Рулетка приколов', style: T.title),
+            Text('Случайный прикол', style: T.title),
             const SizedBox(height: 14),
             // название сектора под стрелкой — меняется, пока колесо крутится
             SizedBox(
               height: 34,
               child: Center(
-                child: AnimatedScale(
-                  scale: _win >= 0 ? 1.15 : 1,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutBack,
+                child: AnimatedOpacity(
+                  opacity: 1,
+                  duration: const Duration(milliseconds: 200),
                   child: AutoText(
                     _win >= 0 || spinning ? cur.title : 'Нажмите «Крутить»',
                     maxLines: 1,
                     textAlign: TextAlign.center,
                     style: T.headline.copyWith(
-                      fontSize: 20,
-                      color: _win >= 0 ? Pal.accentLight : (spinning ? Pal.text : Pal.muted),
+                      fontSize: 19,
+                      color: _win >= 0 || spinning ? Pal.text : Pal.muted,
                     ),
                   ),
                 ),
@@ -252,13 +204,13 @@ class _RouletteState extends State<_Roulette> with TickerProviderStateMixin {
                             angle: _angle,
                             icons: [for (final t in _items) funIcon(t.emoji)],
                             count: _n,
-                            accent: Pal.accentLight,
+                            accent: Pal.text,
                             base: Pal.surface2,
                             ink: Pal.text,
                             win: _win,
                             glow: _glow.value,
-                            bulbs: true,
-                            bulbPhase: spinning ? (_c.value * 60).floor() : (_win >= 0 ? (_glow.value > 0.5 ? 1 : 0) : 0),
+                            bulbs: false,
+                            bulbPhase: 0,
                           ),
                         ),
                       ),
@@ -277,9 +229,10 @@ class _RouletteState extends State<_Roulette> with TickerProviderStateMixin {
                         height: 76,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Pal.brand,
+                          color: Pal.surface,
                           shape: BoxShape.circle,
-                          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 16, offset: Offset(0, 6))],
+                          border: Border.all(color: Pal.line, width: 1),
+                          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(6),
@@ -288,7 +241,7 @@ class _RouletteState extends State<_Roulette> with TickerProviderStateMixin {
                             child: Text(
                               _win >= 0 ? 'Запуск' : (spinning ? '…' : 'Крутить'),
                               maxLines: 1,
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Pal.on(Pal.brand)),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Pal.text),
                             ),
                           ),
                         ),
@@ -334,7 +287,7 @@ class _WheelPainter extends CustomPainter {
     final c = size.center(Offset.zero);
     final r = size.width / 2;
     final seg = 2 * math.pi / count;
-    final rim = bulbs ? r * 0.1 : r * 0.08;
+    final rim = bulbs ? r * 0.1 : r * 0.035;
     final inner = r - rim;
 
     // обод
@@ -346,8 +299,8 @@ class _WheelPainter extends CustomPainter {
       final start = -math.pi / 2 + i * seg;
       final isWin = i == win;
       final col = isWin
-          ? Color.lerp(accent, Colors.white, 0.25 * glow)!
-          : (i.isEven ? Color.alphaBlend(accent.withAlpha(70), base) : Color.alphaBlend(accent.withAlpha(22), base));
+          ? Color.alphaBlend(accent.withAlpha((26 + 40 * glow).round()), base)
+          : (i.isEven ? Color.alphaBlend(accent.withAlpha(16), base) : base);
       final rect = Rect.fromCircle(center: Offset.zero, radius: inner);
       canvas.drawArc(rect, start, seg, true, Paint()..color = col);
       canvas.drawLine(
@@ -368,7 +321,7 @@ class _WheelPainter extends CustomPainter {
               fontFamily: icon.fontFamily,
               package: icon.fontPackage,
               fontSize: r * 0.17,
-              color: isWin ? Pal.on(col) : ink.withAlpha(220),
+              color: isWin ? ink : ink.withAlpha(170),
             ),
           ),
           textDirection: TextDirection.ltr,

@@ -132,9 +132,9 @@ class _RemoteScreenState extends State<RemoteScreen> {
     super.dispose();
   }
 
-  // ---- секретный код: ↑ ↑ ↓ ↓ ← → ← → OK ----
+  // ---- секретный код: ↑ ↑ ↓ ↓ ← → ← → (кнопками крестовины или свайпами на тачпаде) ----
   static const List<RKey> _konami = [
-    RKey.up, RKey.up, RKey.down, RKey.down, RKey.left, RKey.right, RKey.left, RKey.right, RKey.ok,
+    RKey.up, RKey.up, RKey.down, RKey.down, RKey.left, RKey.right, RKey.left, RKey.right,
   ];
   final List<RKey> _seq = <RKey>[];
 
@@ -146,19 +146,17 @@ class _RemoteScreenState extends State<RemoteScreen> {
       if (_seq[i] != _konami[i]) return;
     }
     _seq.clear();
-    if (Pal.secret || Pal.ultra) {
-      snack(context, 'Секретная вкладка уже открыта');
-      return;
-    }
-    Storage.instance.secretUnlocked = true;
-    Pal.secret = true;
-    NavState.unlock.value++;
-    Haptics.success();
-    SecretReveal.show(context);
+    unlockSecret(context);
   }
 
+  /// Нажатие с кнопок крестовины/пульта (учитывается в секретном коде).
   Future<void> _press(RKey k) async {
     _track(k);
+    await _send(k);
+  }
+
+  /// Нажатие без учёта в коде (тачпад шлёт по несколько стрелок за один свайп).
+  Future<void> _send(RKey k) async {
     final drv = _driver;
     final backup = IrFallback.brandOf(widget.device) != null && widget.device.type != DeviceType.ir;
     // Проектор не на связи по Wi-Fi (выключен / другая сеть) — сразу ИК.
@@ -418,7 +416,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                             // свайпы — для тачпада, а не для прокрутки
                             physics: const NeverScrollableScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
-                            children: [TouchPad(driver: drv, press: _press)],
+                            children: [TouchPad(driver: drv, press: _send, onSwipe: _track)],
                           ),
                           ListView(
                             physics: const NeverScrollableScrollPhysics(),
@@ -479,7 +477,7 @@ class _VolumeHud extends StatelessWidget {
         return AnimatedSlide(
           offset: on ? Offset.zero : const Offset(0, -1.4),
           duration: const Duration(milliseconds: 320),
-          curve: on ? Curves.easeOutBack : Curves.easeInCubic,
+          curve: on ? Curves.easeOutCubic : Curves.easeInCubic,
           child: AnimatedOpacity(
             opacity: on ? 1 : 0,
             duration: const Duration(milliseconds: 220),

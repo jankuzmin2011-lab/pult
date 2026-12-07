@@ -8,9 +8,12 @@ import 'kit.dart';
 import 'pads.dart' show KeyPress;
 
 class TouchPad extends StatefulWidget {
-  const TouchPad({super.key, required this.driver, required this.press});
+  const TouchPad({super.key, required this.driver, required this.press, this.onSwipe});
   final RemoteDriver driver;
   final KeyPress press;
+
+  /// Один вызов на целый свайп (главное направление) — для секретного кода.
+  final void Function(RKey k)? onSwipe;
 
   @override
   State<TouchPad> createState() => _TouchPadState();
@@ -29,6 +32,7 @@ class _TouchPadState extends State<TouchPad> with TickerProviderStateMixin {
   final Stopwatch _clock = Stopwatch()..start();
   final List<_Dot> _trail = [];
   Offset _acc = Offset.zero;
+  Offset _total = Offset.zero;
   Offset? _tapAt;
   RKey? _flash;
 
@@ -116,9 +120,19 @@ class _TouchPadState extends State<TouchPad> with TickerProviderStateMixin {
         behavior: HitTestBehavior.opaque,
         onPanStart: (d) {
           _acc = Offset.zero;
+          _total = Offset.zero;
           _addDot(d.localPosition);
         },
-        onPanUpdate: _onPan,
+        onPanUpdate: (d) {
+          _total += d.delta;
+          _onPan(d);
+        },
+        onPanEnd: (_) {
+          final t = _total;
+          if (t.distance < 30) return;
+          final k = t.dx.abs() > t.dy.abs() ? (t.dx > 0 ? RKey.right : RKey.left) : (t.dy > 0 ? RKey.down : RKey.up);
+          widget.onSwipe?.call(k);
+        },
         onTapUp: (d) {
           _tapAt = d.localPosition;
           _tapC.forward(from: 0);

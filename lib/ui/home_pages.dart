@@ -28,15 +28,15 @@ Future<void> openDevice(BuildContext context, Device d, {int tab = 0}) async {
 
 /// Открытие пульта: экран плавно «приближается» из карточки (без рывков).
 Route<void> deviceRoute(Widget page) => PageRouteBuilder<void>(
-      transitionDuration: Duration(milliseconds: (420 * motionK).round()),
-      reverseTransitionDuration: Duration(milliseconds: (300 * motionK).round()),
+      transitionDuration: Duration(milliseconds: (340 * motionK).round()),
+      reverseTransitionDuration: Duration(milliseconds: (260 * motionK).round()),
       pageBuilder: (_, __, ___) => page,
       transitionsBuilder: (context, a, _, child) {
         if (Pal.motion == 2) return child;
-        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        final c = CurvedAnimation(parent: a, curve: kEase, reverseCurve: Curves.easeInCubic);
         return FadeTransition(
           opacity: c,
-          child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(c), child: child),
+          child: ScaleTransition(scale: Tween(begin: 0.975, end: 1.0).animate(c), child: child),
         );
       },
     );
@@ -475,79 +475,48 @@ class HeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = device;
-    final tint = deviceTint(d);
     final o = offset.clamp(-1.0, 1.0).toDouble();
-    return TiltCard(
-      radius: 30,
-      child: Sheen(
-        radius: 30,
-        delay: (d.id.hashCode % 100) / 100,
-        child: Pressable(
+    return Pressable(
       onTap: onOpen,
       onLongPress: onMenu,
       scale: 0.985,
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Pal.r(30)),
+          borderRadius: BorderRadius.circular(Pal.r(26)),
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF202127), Color(0xFF111215), Color(0xFF0A0A0C)],
-            stops: [0, 0.6, 1],
+            colors: [Color(0xFF19191C), Color(0xFF0E0E10)],
           ),
-          border: Border.all(color: const Color(0x1AFFFFFF), width: 0.7),
-          boxShadow: Pal.dark ? null : const [BoxShadow(color: Color(0x29000000), blurRadius: 30, offset: Offset(0, 14))],
+          border: Border.all(color: const Color(0x17FFFFFF), width: 0.7),
+          boxShadow: Pal.dark ? null : const [BoxShadow(color: Color(0x22000000), blurRadius: 24, offset: Offset(0, 10))],
         ),
         child: Stack(
           children: [
-            // студийный свет за устройством
-            Positioned.fill(
-              child: Transform.translate(
-                offset: Offset(-o * 40, 0),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0, -0.05),
-                      radius: 0.75,
-                      colors: [
-                        Color.lerp(tint, Colors.white, 0.55)!.withAlpha(70),
-                        tint.withAlpha(22),
-                        tint.withAlpha(0),
-                      ],
-                      stops: const [0, 0.5, 1],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // отражение-«пол»
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 110,
+            // ровный нейтральный «студийный» свет сверху — без цветного свечения
+            const Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.white.withAlpha(0), Colors.white.withAlpha(8)],
+                  gradient: RadialGradient(
+                    center: Alignment(0, -0.35),
+                    radius: 0.9,
+                    colors: [Color(0x12FFFFFF), Color(0x00FFFFFF)],
                   ),
                 ),
               ),
             ),
-            // само устройство (глубина при листании)
+            // само устройство (при листании чуть отстаёт — ощущение глубины)
             Positioned(
-              left: 24,
-              right: 24,
-              top: 58,
-              height: 150,
+              left: 20,
+              right: 20,
+              top: 60,
+              height: 152,
               child: Transform.translate(
-                offset: Offset(-o * 110, o.abs() * 14),
-                child: Transform.scale(
-                  scale: 1 - o.abs() * 0.14,
-                  child: Opacity(opacity: (1 - o.abs() * 0.6).clamp(0.0, 1.0).toDouble(), child: DeviceStage(device: d, height: 150)),
+                offset: Offset(-o * 60, 0),
+                child: Opacity(
+                  opacity: (1 - o.abs() * 0.5).clamp(0.0, 1.0).toDouble(),
+                  child: DeviceStage(device: d, height: 152),
                 ),
               ),
             ),
@@ -565,8 +534,8 @@ class HeroCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontFamily: 'InterDisplay',
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w600,
                                 color: Colors.white,
                                 letterSpacing: 0)),
                         const SizedBox(height: 3),
@@ -612,8 +581,6 @@ class HeroCard extends StatelessWidget {
           ],
         ),
       ),
-        ),
-      ),
     );
   }
 }
@@ -629,14 +596,14 @@ class EmptyStage extends StatelessWidget {
       height: 250,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Pal.r(30)),
+        borderRadius: BorderRadius.circular(Pal.r(26)),
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF202127), Color(0xFF0B0B0D)],
+          colors: [Color(0xFF19191C), Color(0xFF0E0E10)],
         ),
-        border: Border.all(color: const Color(0x1AFFFFFF), width: 0.7),
-        boxShadow: Pal.dark ? null : const [BoxShadow(color: Color(0x29000000), blurRadius: 30, offset: Offset(0, 14))],
+        border: Border.all(color: const Color(0x17FFFFFF), width: 0.7),
+        boxShadow: Pal.dark ? null : const [BoxShadow(color: Color(0x22000000), blurRadius: 24, offset: Offset(0, 10))],
       ),
       child: Stack(
         children: [
@@ -644,9 +611,9 @@ class EmptyStage extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: Alignment(0, -0.1),
-                  radius: 0.8,
-                  colors: [Color(0x33A9C8FF), Color(0x00A9C8FF)],
+                  center: Alignment(0, -0.35),
+                  radius: 0.9,
+                  colors: [Color(0x12FFFFFF), Color(0x00FFFFFF)],
                 ),
               ),
             ),
@@ -656,8 +623,8 @@ class EmptyStage extends StatelessWidget {
             right: 30,
             top: 26,
             height: 150,
-            child: Floating(
-              child: Image.asset(projector ? 'assets/renders/ust.png' : 'assets/renders/tv.png', fit: BoxFit.contain),
+            child: Center(
+              child: renderImage(context, projector ? 'assets/renders/ust.png' : 'assets/renders/tv.png', height: 150),
             ),
           ),
           Positioned(
@@ -668,7 +635,7 @@ class EmptyStage extends StatelessWidget {
               children: [
                 Text(projector ? 'Добавьте проектор' : 'Добавьте телевизор',
                     style: const TextStyle(
-                        fontFamily: 'InterDisplay', fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0)),
+                        fontFamily: 'InterDisplay', fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: 0)),
                 const SizedBox(height: 4),
                 const Text('Выберите марку ниже', style: TextStyle(fontSize: 13, color: Color(0x99FFFFFF))),
               ],
@@ -773,14 +740,16 @@ class _QuickActionsState extends State<QuickActions> {
       ];
     } else if (dev.isProjector) {
       keys = [
-        _btn(Icons.power_settings_new_rounded, 'Питание', () => _key(RKey.power, 'Питание'), tint: const Color(0x99FF453A)),
+        _btn(Icons.power_settings_new_rounded, 'Питание', () => _key(RKey.power, 'Питание'),
+            tint: Pal.strict ? null : const Color(0x99FF453A)),
         _btn(Icons.ac_unit_rounded, 'Стоп-кадр', () => _key(RKey.freeze, 'Стоп-кадр')),
         _btn(Icons.visibility_off_rounded, 'Скрыть', () => _key(RKey.blank, 'Скрыть экран')),
         _btn(Icons.gamepad_rounded, 'Пульт', widget.onOpen),
       ];
     } else {
       keys = [
-        _btn(Icons.power_settings_new_rounded, 'Питание', () => _key(RKey.power, 'Питание'), tint: const Color(0x99FF453A)),
+        _btn(Icons.power_settings_new_rounded, 'Питание', () => _key(RKey.power, 'Питание'),
+            tint: Pal.strict ? null : const Color(0x99FF453A)),
         _btn(Icons.volume_down_rounded, 'Тише', () => _key(RKey.volDown, 'Тише')),
         _btn(Icons.volume_up_rounded, 'Громче', () => _key(RKey.volUp, 'Громче')),
         _btn(Icons.gamepad_rounded, 'Пульт', widget.onOpen),
@@ -1052,9 +1021,15 @@ class _MorePageState extends State<MorePage> {
           Center(
             child: Column(
               children: [
-                Image.asset('assets/renders/ust.png', width: 120),
-                const SizedBox(height: 8),
-                Text('Пульт 16', style: T.caption),
+                _SecretTaps(
+                  child: Column(
+                    children: [
+                      renderImage(context, 'assets/renders/ust.png', width: 120),
+                      const SizedBox(height: 8),
+                      Text('Пульт 17', style: T.caption),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -1295,4 +1270,41 @@ class _QuickPowerSheetState extends State<_QuickPowerSheet> {
       ),
     );
   }
+}
+
+
+/// 7 нажатий подряд на картинку внизу «Ещё» — открыть секретную вкладку
+/// (как «режим разработчика» в Android).
+class _SecretTaps extends StatefulWidget {
+  const _SecretTaps({required this.child});
+  final Widget child;
+
+  @override
+  State<_SecretTaps> createState() => _SecretTapsState();
+}
+
+class _SecretTapsState extends State<_SecretTaps> {
+  int _n = 0;
+  DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
+
+  void _tap() {
+    final now = DateTime.now();
+    _n = now.difference(_last).inMilliseconds < 1500 ? _n + 1 : 1;
+    _last = now;
+    Haptics.select();
+    if (Pal.ultra) {
+      if (_n == 1) Hud.show(context, icon: Icons.lock_open_rounded, text: 'Секретная вкладка уже открыта');
+      return;
+    }
+    if (_n >= 7) {
+      _n = 0;
+      unlockSecret(context);
+    } else if (_n >= 4) {
+      Hud.show(context, icon: Icons.lock_rounded, text: 'Ещё ${7 - _n}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      GestureDetector(behavior: HitTestBehavior.opaque, onTap: _tap, child: widget.child);
 }
